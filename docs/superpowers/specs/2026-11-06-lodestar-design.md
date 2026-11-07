@@ -118,7 +118,7 @@ RSS remains the best way to follow independent blogs, changelogs, security advis
 ### Key technology choices
 
 - Spring JDBC (`JdbcClient`) with explicit SQL instead of JPA, because pgvector queries, upserts, and job claiming are SQL-centric.
-- Spring AI for an OpenAI-compatible DeepSeek chat client and an Ollama embedding client, behind small interfaces so tests can substitute fakes.
+- Spring `RestClient` with Jackson for the OpenAI-compatible DeepSeek chat client and the Ollama embedding client, behind small interfaces so tests can substitute fakes.
 - Flyway for schema migrations.
 - ROME for RSS/Atom parsing, Jsoup plus Readability4J for full-page text extraction.
 - Postgres 16 with pgvector; HNSW index for cosine similarity.
@@ -233,7 +233,7 @@ Primary key `(user_id, article_id)`. Removing feedback deletes the row.
 | Column | Type | Notes |
 |---|---|---|
 | `id` | BIGSERIAL PK | |
-| `type` | TEXT NOT NULL | `poll_feed`, `embed_article`, `extract_content`, `score_user_articles`, `recompute_taste` |
+| `type` | TEXT NOT NULL | `poll_feed`, `embed_articles`, `score_user_articles`, `recompute_taste` |
 | `payload` | JSONB NOT NULL | job-specific |
 | `status` | TEXT NOT NULL DEFAULT 'pending' | pending/running/done/failed |
 | `attempts` | INT NOT NULL DEFAULT 0 | |
@@ -262,7 +262,7 @@ Index `(status, run_at)`.
 5. Parse with ROME. Reject non-feed responses.
 6. Normalize each entry: GUID, title, link, summary, content, published date. Strip scripts and unsafe HTML when text is needed.
 7. Upsert by `(feed_id, guid)`. New rows get no embedding. If title/summary/content changed, clear `embedding` and enqueue re-embedding.
-8. Enqueue `embed_article` for rows without an embedding.
+8. Enqueue `embed_articles` for rows without an embedding.
 9. Record `last_polled_at`, `etag`, `last_modified`, and `last_error`; reset `consecutive_failures` on success and increment it on failure.
 
 Per-feed failures do not abort the run. A feed with `consecutive_failures >= 5` is flagged in the UI but remains subscribed.
@@ -559,3 +559,4 @@ GitHub Actions:
 | 2026-11-06 | AI feed discovery is Phase 2; manual feed add ships in Phase 1 |
 | 2026-11-06 | Feedback-driven taste tuning is Phase 3 |
 | 2026-11-06 | Keep Postgres + pgvector after evaluating MariaDB, SQLite, and dedicated vector databases |
+| 2026-11-06 | Use Spring `RestClient` for DeepSeek/Ollama instead of Spring AI; provider calls are two simple JSON endpoints |
