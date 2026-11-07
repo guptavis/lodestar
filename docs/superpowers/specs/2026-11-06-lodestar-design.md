@@ -524,6 +524,8 @@ GitHub Actions:
 - **LLM-only scoring with no embeddings.** Rejected because every new article would incur generation cost and no semantic archive would exist.
 - **External embedding API.** Rejected in favor of local Ollama embeddings to avoid a second vendor and keep reading data local.
 - **SQLite/H2.** Rejected because pgvector, concurrent job workers, and multi-user readiness favor Postgres.
+- **MariaDB 11.7+ with native vector search.** Evaluated as a single-database alternative; rejected because its vector indexing and Java/Spring tooling are less mature than pgvector, while the product already depends on Postgres-style upserts and job claiming.
+- **Dedicated vector database (Qdrant/Milvus/Weaviate).** Rejected because it adds a second database for relational data, jobs, and scores without meaningful benefit at this scale.
 - **Kafka or RabbitMQ.** Rejected as unnecessary at 1–3k items/day; a Postgres job queue provides retries and backpressure with less operations.
 - **Server-rendered Thymeleaf UI.** Rejected in favor of Next.js for a richer ranked-stream experience.
 - **OAuth on the frontend (Auth.js).** Rejected to avoid duplicating session handling across Next.js and Spring Boot; Spring Security owns the session.
@@ -556,3 +558,4 @@ GitHub Actions:
 | 2026-11-06 | Postgres-backed job queue with `SKIP LOCKED`; no message broker |
 | 2026-11-06 | AI feed discovery is Phase 2; manual feed add ships in Phase 1 |
 | 2026-11-06 | Feedback-driven taste tuning is Phase 3 |
+| 2026-11-06 | Keep Postgres + pgvector after evaluating MariaDB, SQLite, and dedicated vector databases |
