@@ -63,4 +63,54 @@ public class UserRepository {
                 .stream()
                 .findFirst();
     }
+
+    public void updateProfile(UUID id, String interestProfile, int profileVersion) {
+        jdbc.sql("""
+                        update users set interest_profile = :profile,
+                            profile_version = :version, updated_at = now()
+                        where id = :id
+                        """)
+                .param("profile", interestProfile)
+                .param("version", profileVersion)
+                .param("id", id)
+                .update();
+    }
+
+    public void updateVectors(UUID id, float[] profileEmbedding, float[] tasteVector) {
+        jdbc.sql("""
+                        update users set profile_embedding = cast(:profile as vector),
+                            taste_vector = cast(:taste as vector), updated_at = now()
+                        where id = :id
+                        """)
+                .param("profile", com.lodestar.common.VectorUtils.toSql(profileEmbedding))
+                .param("taste", com.lodestar.common.VectorUtils.toSql(tasteVector))
+                .param("id", id)
+                .update();
+    }
+
+    public java.util.Optional<float[]> findProfileEmbedding(UUID id) {
+        return jdbc.sql("""
+                        select coalesce(profile_embedding::text, '') as value
+                        from users where id = :id
+                        """)
+                .param("id", id)
+                .query(String.class)
+                .list()
+                .stream()
+                .findFirst()
+                .map(com.lodestar.common.VectorUtils::parse);
+    }
+
+    public java.util.Optional<float[]> findTasteVector(UUID id) {
+        return jdbc.sql("""
+                        select coalesce(taste_vector::text, '') as value
+                        from users where id = :id
+                        """)
+                .param("id", id)
+                .query(String.class)
+                .list()
+                .stream()
+                .findFirst()
+                .map(com.lodestar.common.VectorUtils::parse);
+    }
 }
