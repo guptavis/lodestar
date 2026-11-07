@@ -2,11 +2,15 @@ package com.lodestar.profile;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.lodestar.config.AppProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -14,13 +18,33 @@ import java.util.Map;
 public class OllamaEmbeddingClient implements EmbeddingClient {
 
     private static final int DIMENSIONS = 768;
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(60);
 
     private final RestClient http;
     private final AppProperties.Ollama config;
 
+    @Autowired
     public OllamaEmbeddingClient(RestClient.Builder builder, AppProperties properties) {
+        this(builder, properties, CONNECT_TIMEOUT, READ_TIMEOUT);
+    }
+
+    OllamaEmbeddingClient(
+            RestClient.Builder builder,
+            AppProperties properties,
+            Duration connectTimeout,
+            Duration readTimeout) {
         this.config = properties.ollama();
-        this.http = builder.baseUrl(config.baseUrl()).build();
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(connectTimeout)
+                .build();
+        JdkClientHttpRequestFactory requestFactory =
+                new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(readTimeout);
+        this.http = builder
+                .baseUrl(config.baseUrl())
+                .requestFactory(requestFactory)
+                .build();
     }
 
     @Override
@@ -44,9 +68,9 @@ public class OllamaEmbeddingClient implements EmbeddingClient {
             throw new EmbeddingException("Ollama returned an unexpected number of embeddings");
         }
         for (float[] embedding : response.embeddings()) {
-            if (embedding.length != DIMENSIONS) {
-                throw new EmbeddingException(
-                        "Expected " + DIMENSIONS + " dimensions but got " + embedding.length);
+            if (embedding == null || embedding.length != DIMENSIONS) {
+                throw new EmbeddingException("Expected " + DIMENSIONS + " dimensions but got "
+                        + (embedding == null ? "null" : embedding.length));
             }
         }
         return response.embeddings();

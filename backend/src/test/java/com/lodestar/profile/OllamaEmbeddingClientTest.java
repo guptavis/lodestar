@@ -76,12 +76,43 @@ class OllamaEmbeddingClientTest {
     }
 
     @Test
+    void rejectsNullEmbeddingEntries() {
+        stubFor(post(urlEqualTo("/api/embed"))
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"embeddings\":[null]}")));
+
+        OllamaEmbeddingClient client = new OllamaEmbeddingClient(
+                RestClient.builder(), properties(server.baseUrl()));
+
+        assertThatThrownBy(() -> client.embed(List.of("text")))
+                .isInstanceOf(EmbeddingException.class)
+                .hasMessageContaining("768");
+    }
+
+    @Test
     void wrapsProviderFailures() {
         stubFor(post(urlEqualTo("/api/embed"))
                 .willReturn(aResponse().withStatus(500)));
 
         OllamaEmbeddingClient client = new OllamaEmbeddingClient(
                 RestClient.builder(), properties(server.baseUrl()));
+
+        assertThatThrownBy(() -> client.embed(List.of("text")))
+                .isInstanceOf(EmbeddingException.class);
+    }
+
+    @Test
+    void timesOutSlowResponses() {
+        stubFor(post(urlEqualTo("/api/embed"))
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withFixedDelay(1_000)
+                        .withBody(embeddingsJson(1, 768))));
+
+        OllamaEmbeddingClient client = new OllamaEmbeddingClient(
+                RestClient.builder(), properties(server.baseUrl()),
+                Duration.ofSeconds(1), Duration.ofMillis(100));
 
         assertThatThrownBy(() -> client.embed(List.of("text")))
                 .isInstanceOf(EmbeddingException.class);

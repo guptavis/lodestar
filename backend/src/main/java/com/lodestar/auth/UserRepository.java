@@ -64,16 +64,17 @@ public class UserRepository {
                 .findFirst();
     }
 
-    public void updateProfile(UUID id, String interestProfile, int profileVersion) {
-        jdbc.sql("""
+    public Optional<Integer> updateProfile(UUID id, String interestProfile) {
+        return jdbc.sql("""
                         update users set interest_profile = :profile,
-                            profile_version = :version, updated_at = now()
+                            profile_version = profile_version + 1, updated_at = now()
                         where id = :id
+                        returning profile_version
                         """)
                 .param("profile", interestProfile)
-                .param("version", profileVersion)
                 .param("id", id)
-                .update();
+                .query(Integer.class)
+                .optional();
     }
 
     public void updateVectors(UUID id, float[] profileEmbedding, float[] tasteVector) {

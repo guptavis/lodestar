@@ -29,7 +29,7 @@ public class ProfileController {
             @Valid @RequestBody ProfileRequest request,
             Authentication authentication) {
         User user = users.currentUser(authentication);
-        return MeResponse.from(profiles.save(user.id(), request.interestProfile().trim()));
+        return MeResponse.from(profiles.save(user.id(), request.interestProfile()));
     }
 
     public record ProfileRequest(
@@ -37,5 +37,9 @@ public class ProfileController {
             @Size(min = 10, max = 2000,
                     message = "interestProfile must be between 10 and 2000 characters")
             String interestProfile) {
+
+        public ProfileRequest {
+            interestProfile = interestProfile == null ? null : interestProfile.trim();
+        }
     }
 }

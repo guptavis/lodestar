@@ -9,7 +9,7 @@ import com.lodestar.common.VectorUtils;
 import com.lodestar.jobs.JobRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Map;
@@ -22,31 +22,40 @@ public class ProfileService {
     private final EmbeddingClient embeddings;
     private final JobRepository jobs;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate transactions;
 
     public ProfileService(
             UserRepository users,
             EmbeddingClient embeddings,
             JobRepository jobs,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            TransactionTemplate transactions) {
         this.users = users;
         this.embeddings = embeddings;
         this.jobs = jobs;
         this.objectMapper = objectMapper;
+        this.transactions = transactions;
     }
 
-    @Transactional
     public User save(UUID userId, String interestProfile) {
-        User user = users.findById(userId).orElseThrow(
+        users.findById(userId).orElseThrow(
                 () -> new ApiException(HttpStatus.UNAUTHORIZED, "User no longer exists"));
-        int nextVersion = user.profileVersion() + 1;
-        users.updateProfile(userId, interestProfile, nextVersion);
 
         List<float[]> vectors = embeddings.embed(List.of(interestProfile));
+        if (vectors == null || vectors.size() != 1 || vectors.getFirst() == null) {
+            throw new EmbeddingException(
+                    "Embedding provider returned an unexpected number of vectors");
+        }
         float[] profileVector = VectorUtils.normalize(vectors.getFirst());
-        users.updateVectors(userId, profileVector, profileVector);
 
-        jobs.enqueue("score_user_articles", payload(Map.of("userId", userId.toString())));
-        return users.findById(userId).orElseThrow();
+        return transactions.execute(status -> {
+            users.updateProfile(userId, interestProfile).orElseThrow(
+                    () -> new ApiException(HttpStatus.UNAUTHORIZED, "User no longer exists"));
+            users.updateVectors(userId, profileVector, profileVector);
+
+            jobs.enqueue("score_user_articles", payload(Map.of("userId", userId.toString())));
+            return users.findById(userId).orElseThrow();
+        });
     }
 
     private String payload(Map<String, String> value) {
