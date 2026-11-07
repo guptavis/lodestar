@@ -1,0 +1,89 @@
+package com.lodestar.jobs;
+
+import com.lodestar.support.PostgresTestBase;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import java.time.Duration;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class JobRepositoryTest extends PostgresTestBase {
+
+    @Autowired
+    JobRepository jobs;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @BeforeEach
+    void clearJobs() {
+        jdbc.sql("delete from jobs").update();
+    }
+
+    @Test
+    void claimsEachPendingJobExactlyOnce() throws Exception {
+        Job first = jobs.enqueue("claim-test", "{\"n\":1}");
+        Job second = jobs.enqueue("claim-test", "{\"n\":2}");
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Optional<Job>> claim = () -> {
+            start.await();
+            return jobs.claim("worker-" + UUID.randomUUID());
+        };
+        Future<Optional<Job>> a = pool.submit(claim);
+        Future<Optional<Job>> b = pool.submit(claim);
+        start.countDown();
+
+        Set<Long> claimed = Set.of(
+                a.get().orElseThrow().id(),
+                b.get().orElseThrow().id());
+        assertThat(claimed).containsExactlyInAnyOrder(first.id(), second.id());
+        pool.shutdown();
+    }
+
+    @Test
+    void retriesWithBackoffThenMarksFailed() {
+        Job job = jobs.enqueue("retry-test", "{}");
+        Job firstAttempt = jobs.claim("w").orElseThrow();
+        assertThat(firstAttempt.attempts()).isEqualTo(1);
+
+        jobs.fail(firstAttempt, "boom", 2, Duration.ofSeconds(1));
+        Job pending = jobs.findById(job.id()).orElseThrow();
+        assertThat(pending.status()).isEqualTo("pending");
+
+        jdbc.sql("update jobs set run_at = now() where id = :id")
+                .param("id", job.id()).update();
+        Job secondAttempt = jobs.claim("w").orElseThrow();
+        assertThat(secondAttempt.attempts()).isEqualTo(2);
+
+        jobs.fail(secondAttempt, "boom again", 2, Duration.ofSeconds(1));
+        Job failed = jobs.findById(job.id()).orElseThrow();
+        assertThat(failed.status()).isEqualTo("failed");
+        assertThat(failed.lastError()).contains("boom again");
+    }
+
+    @Test
+    void releasesStaleRunningJobs() {
+        Job job = jobs.enqueue("stale-test", "{}");
+        jobs.claim("dead-worker").orElseThrow();
+        jdbc.sql("update jobs set locked_at = now() - interval '20 minutes' where id = :id")
+                .param("id", job.id()).update();
+
+        int released = jobs.releaseStale(Duration.ofMinutes(15));
+
+        assertThat(released).isGreaterThanOrEqualTo(1);
+        assertThat(jobs.findById(job.id()).orElseThrow().status()).isEqualTo("pending");
+    }
+}
