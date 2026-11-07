@@ -7,6 +7,14 @@ spring:
     password: ${DATABASE_PASSWORD:lodestar}
   flyway:
     enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:not-configured}
+            client-secret: ${GOOGLE_CLIENT_SECRET:not-configured}
+            scope: openid,email,profile
 server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
@@ -26,6 +34,8 @@ management:
       probes:
         enabled: true
 app:
+  auth:
+    dev-enabled: ${DEV_AUTH_ENABLED:false}
   base-url: ${APP_BASE_URL:http://localhost:3000}
   poll-interval-ms: ${POLL_INTERVAL_MS:3600000}
   retention-days: ${RETENTION_DAYS:90}

@@ -1,0 +1,66 @@
+package com.lodestar.auth;
+
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public class UserRepository {
+
+    private static final RowMapper<User> MAPPER = (rs, rowNum) -> new User(
+            rs.getObject("id", UUID.class),
+            rs.getString("provider"),
+            rs.getString("provider_subject"),
+            rs.getString("email"),
+            rs.getString("name"),
+            rs.getString("interest_profile"),
+            rs.getInt("profile_version"));
+
+    private final JdbcClient jdbc;
+
+    public UserRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public User upsert(UUID id, String provider, String subject, String email, String name) {
+        UUID resolved = jdbc.sql("""
+                        insert into users (id, provider, provider_subject, email, name)
+                        values (:id, :provider, :subject, :email, :name)
+                        on conflict (provider, provider_subject) do update set
+                            email = coalesce(excluded.email, users.email),
+                            name = coalesce(excluded.name, users.name),
+                            updated_at = now()
+                        returning id
+                        """)
+                .param("id", id)
+                .param("provider", provider)
+                .param("subject", subject)
+                .param("email", email)
+                .param("name", name)
+                .query(UUID.class)
+                .single();
+        return findById(resolved).orElseThrow();
+    }
+
+    public Optional<User> findById(UUID id) {
+        return jdbc.sql("select * from users where id = :id")
+                .param("id", id)
+                .query(MAPPER)
+                .list()
+                .stream()
+                .findFirst();
+    }
+
+    public Optional<User> findByProviderAndSubject(String provider, String subject) {
+        return jdbc.sql("select * from users where provider = :provider and provider_subject = :subject")
+                .param("provider", provider)
+                .param("subject", subject)
+                .query(MAPPER)
+                .list()
+                .stream()
+                .findFirst();
+    }
+}

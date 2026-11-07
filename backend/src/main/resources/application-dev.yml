@@ -1,0 +1,3 @@
+app:
+  auth:
+    dev-enabled: true
