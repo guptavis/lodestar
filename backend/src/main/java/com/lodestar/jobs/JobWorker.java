@@ -41,18 +41,44 @@ public class JobWorker {
             if (!inFlight.tryAcquire()) {
                 return;
             }
-            Optional<Job> claimed = jobs.claim(workerId);
-            if (claimed.isEmpty()) {
-                inFlight.release();
+            boolean submitted = false;
+            Optional<Job> claimed = Optional.empty();
+            try {
+                claimed = jobs.claim(workerId);
+                if (claimed.isEmpty()) {
+                    return;
+                }
+                Job job = claimed.get();
+                executor.submit(() -> {
+                    try {
+                        run(job);
+                    } finally {
+                        inFlight.release();
+                    }
+                });
+                submitted = true;
+            } catch (RuntimeException ex) {
+                log.warn("Failed to dispatch job: {}", ex.getMessage(), ex);
+                claimed.ifPresent(job -> releaseAfterDispatchFailure(job, ex));
                 return;
-            }
-            executor.submit(() -> {
-                try {
-                    run(claimed.get());
-                } finally {
+            } finally {
+                if (!submitted) {
                     inFlight.release();
                 }
-            });
+            }
+        }
+    }
+
+    private void releaseAfterDispatchFailure(Job job, RuntimeException cause) {
+        String message = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+        try {
+            if (jobs.fail(job, truncate(message), MAX_ATTEMPTS, Duration.ofSeconds(5)) == 0) {
+                log.warn("Ignoring stale dispatch failure for job {} on attempt {}",
+                        job.id(), job.attempts());
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Failed to release job {} after dispatch failure; it will be recovered as stale",
+                    job.id(), ex);
         }
     }
 
@@ -72,12 +98,18 @@ public class JobWorker {
     public void run(Job job) {
         try {
             registry.get(job.type()).handle(job);
-            jobs.complete(job.id());
+            if (jobs.complete(job) == 0) {
+                log.warn("Ignoring stale completion for job {} on attempt {}",
+                        job.id(), job.attempts());
+            }
         } catch (RuntimeException ex) {
             String message = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
             log.warn("Job {} of type {} failed on attempt {}: {}",
                     job.id(), job.type(), job.attempts(), message);
-            jobs.fail(job, truncate(message), MAX_ATTEMPTS, Duration.ofSeconds(5));
+            if (jobs.fail(job, truncate(message), MAX_ATTEMPTS, Duration.ofSeconds(5)) == 0) {
+                log.warn("Ignoring stale failure for job {} on attempt {}",
+                        job.id(), job.attempts());
+            }
         }
     }
 

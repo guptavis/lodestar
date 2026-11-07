@@ -6,12 +6,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class JobWorkerTest extends PostgresTestBase {
 
@@ -58,5 +68,37 @@ class JobWorkerTest extends PostgresTestBase {
         }
         assertThat(status).isEqualTo("done");
         worker.close();
+    }
+
+    @Test
+    void releasesPermitsWhenClaimThrows() {
+        JobRepository failing = mock(JobRepository.class);
+        when(failing.claim(anyString())).thenThrow(new IllegalStateException("database unavailable"));
+        JobWorker worker = new JobWorker(failing, new JobHandlerRegistry(List.of()));
+        try {
+            for (int i = 0; i < 5; i++) {
+                worker.poll();
+            }
+            verify(failing, times(5)).claim(anyString());
+        } finally {
+            worker.close();
+        }
+    }
+
+    @Test
+    void releasesPermitsAndRequeuesJobWhenExecutorRejectsSubmission() {
+        JobRepository mocked = mock(JobRepository.class);
+        Job claimed = new Job(1L, "worker-test", "{}", "running", 1,
+                Instant.now(), Instant.now(), "worker-1", null, Instant.now());
+        when(mocked.claim(anyString())).thenReturn(Optional.of(claimed));
+        JobWorker worker = new JobWorker(mocked, new JobHandlerRegistry(List.of()));
+        worker.close();
+
+        for (int i = 0; i < 5; i++) {
+            worker.poll();
+        }
+
+        verify(mocked, times(5)).claim(anyString());
+        verify(mocked, times(5)).fail(eq(claimed), anyString(), anyInt(), any());
     }
 }

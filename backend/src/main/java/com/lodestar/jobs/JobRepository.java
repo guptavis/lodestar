@@ -76,29 +76,35 @@ public class JobRepository {
                 job.runAt(), now, workerId, job.lastError(), job.createdAt()));
     }
 
-    public void complete(long id) {
-        jdbc.sql("""
+    public int complete(Job job) {
+        return jdbc.sql("""
                         update jobs set status = 'done', locked_at = null,
                             locked_by = null, last_error = null
-                        where id = :id
+                        where id = :id and status = 'running'
+                            and locked_by = :worker and attempts = :attempts
                         """)
-                .param("id", id)
+                .param("id", job.id())
+                .param("worker", job.lockedBy())
+                .param("attempts", job.attempts())
                 .update();
     }
 
-    public void fail(Job job, String error, int maxAttempts, Duration baseBackoff) {
+    public int fail(Job job, String error, int maxAttempts, Duration baseBackoff) {
         boolean exhausted = job.attempts() >= maxAttempts;
         long delaySeconds = (long) (baseBackoff.toSeconds()
                 * Math.pow(2, Math.max(0, job.attempts() - 1)));
-        jdbc.sql("""
+        return jdbc.sql("""
                         update jobs set status = :status, run_at = :runAt,
                             locked_at = null, locked_by = null, last_error = :error
-                        where id = :id
+                        where id = :id and status = 'running'
+                            and locked_by = :worker and attempts = :attempts
                         """)
                 .param("status", exhausted ? "failed" : "pending")
                 .param("runAt", Timestamp.from(Instant.now().plusSeconds(delaySeconds)))
                 .param("error", error)
                 .param("id", job.id())
+                .param("worker", job.lockedBy())
+                .param("attempts", job.attempts())
                 .update();
     }
 

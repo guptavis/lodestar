@@ -86,4 +86,34 @@ class JobRepositoryTest extends PostgresTestBase {
         assertThat(released).isGreaterThanOrEqualTo(1);
         assertThat(jobs.findById(job.id()).orElseThrow().status()).isEqualTo("pending");
     }
+
+    @Test
+    void ignoresLateCompletionAndFailureFromWorkerAfterStaleRelease() {
+        Job enqueued = jobs.enqueue("fence-test", "{}");
+        Job original = jobs.claim("slow-worker").orElseThrow();
+        jdbc.sql("update jobs set locked_at = now() - interval '20 minutes' where id = :id")
+                .param("id", enqueued.id()).update();
+        assertThat(jobs.releaseStale(Duration.ofMinutes(15))).isGreaterThanOrEqualTo(1);
+
+        Job reclaimed = jobs.claim("fast-worker").orElseThrow();
+        assertThat(reclaimed.id()).isEqualTo(enqueued.id());
+        assertThat(reclaimed.attempts()).isEqualTo(2);
+
+        assertThat(jobs.complete(original)).isZero();
+        Job afterLateComplete = jobs.findById(enqueued.id()).orElseThrow();
+        assertThat(afterLateComplete.status()).isEqualTo("running");
+        assertThat(afterLateComplete.lockedBy()).isEqualTo("fast-worker");
+        assertThat(afterLateComplete.attempts()).isEqualTo(2);
+        assertThat(afterLateComplete.lastError()).isEqualTo("worker timeout");
+
+        assertThat(jobs.fail(original, "late failure", 5, Duration.ofSeconds(1))).isZero();
+        Job afterLateFail = jobs.findById(enqueued.id()).orElseThrow();
+        assertThat(afterLateFail.status()).isEqualTo("running");
+        assertThat(afterLateFail.lockedBy()).isEqualTo("fast-worker");
+        assertThat(afterLateFail.attempts()).isEqualTo(2);
+        assertThat(afterLateFail.lastError()).isEqualTo("worker timeout");
+
+        assertThat(jobs.complete(reclaimed)).isOne();
+        assertThat(jobs.findById(enqueued.id()).orElseThrow().status()).isEqualTo("done");
+    }
 }
