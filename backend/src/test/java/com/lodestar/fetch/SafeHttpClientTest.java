@@ -128,6 +128,16 @@ class SafeHttpClientTest {
     }
 
     @Test
+    void rejectsRedirectWithoutLocation() {
+        stubFor(get(urlEqualTo("/missing")).willReturn(aResponse().withStatus(302)));
+
+        assertThatThrownBy(() -> client(2_097_152, Duration.ofSeconds(2), true)
+                .get(url("/missing"), Map.of()))
+                .isInstanceOf(FetchException.class)
+                .hasMessageContaining("Location");
+    }
+
+    @Test
     void rejectsOversizedResponses() {
         stubFor(get(urlEqualTo("/big")).willReturn(aResponse()
                 .withStatus(200)

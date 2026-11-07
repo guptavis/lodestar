@@ -50,23 +50,26 @@ public class SafeHttpClient {
 
             int status = response.statusCode();
             if (isRedirect(status)) {
-                if (redirects >= properties.fetch().maxRedirects()) {
-                    throw new FetchException("Too many redirects for " + url);
-                }
                 try {
-                    response.body().close();
-                } catch (IOException ignored) {
+                    if (redirects >= properties.fetch().maxRedirects()) {
+                        throw new FetchException("Too many redirects for " + url);
+                    }
+                    String redirectSource = current;
+                    String location = response.headers().firstValue("Location")
+                            .orElseThrow(() -> new FetchException("Redirect without Location from " + redirectSource));
+                    try {
+                        current = URI.create(current).resolve(location).toString();
+                    } catch (IllegalArgumentException ex) {
+                        throw new FetchException("Invalid redirect location from " + current, ex);
+                    }
+                    redirects++;
+                    continue;
+                } finally {
+                    try {
+                        response.body().close();
+                    } catch (IOException ignored) {
+                    }
                 }
-                String redirectSource = current;
-                String location = response.headers().firstValue("Location")
-                        .orElseThrow(() -> new FetchException("Redirect without Location from " + redirectSource));
-                try {
-                    current = URI.create(current).resolve(location).toString();
-                } catch (IllegalArgumentException ex) {
-                    throw new FetchException("Invalid redirect location from " + current, ex);
-                }
-                redirects++;
-                continue;
             }
 
             byte[] body = readCapped(response.body(), properties.fetch().maxBytes());
@@ -88,7 +91,7 @@ public class SafeHttpClient {
         try (InputStream stream = input) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
-            int total = 0;
+            long total = 0;
             int read;
             while ((read = stream.read(buffer)) != -1) {
                 total += read;

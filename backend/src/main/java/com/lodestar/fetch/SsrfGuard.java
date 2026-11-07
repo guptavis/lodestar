@@ -56,6 +56,10 @@ public class SsrfGuard {
         if (properties.fetch().allowPrivateAddresses()) {
             return true;
         }
+        return isPublicAddress(address) && !hasBlockedEmbeddedIpv4(address);
+    }
+
+    private boolean isPublicAddress(InetAddress address) {
         return !(address.isAnyLocalAddress()
                 || address.isLoopbackAddress()
                 || address.isLinkLocalAddress()
@@ -63,6 +67,75 @@ public class SsrfGuard {
                 || address.isMulticastAddress()
                 || isUniqueLocal(address)
                 || isCarrierGradeNat(address));
+    }
+
+    private boolean hasBlockedEmbeddedIpv4(InetAddress address) {
+        byte[] bytes = address.getAddress();
+        if (bytes.length != 16) {
+            return false;
+        }
+        if (isIpv4Compatible(bytes)) {
+            return isBlockedIpv4(bytes, 12);
+        }
+        if (isNat64(bytes)) {
+            return isBlockedIpv4(bytes, 12);
+        }
+        if (is6to4(bytes)) {
+            return isBlockedIpv4(bytes, 2);
+        }
+        if (isTeredo(bytes)) {
+            return isBlockedIpv4(bytes, 4) || isBlockedTeredoClient(bytes);
+        }
+        return false;
+    }
+
+    private boolean isBlockedTeredoClient(byte[] bytes) {
+        byte[] client = new byte[4];
+        for (int i = 0; i < client.length; i++) {
+            client[i] = (byte) ~bytes[12 + i];
+        }
+        return isBlockedIpv4(client, 0);
+    }
+
+    private boolean isBlockedIpv4(byte[] bytes, int offset) {
+        byte[] ipv4 = {bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]};
+        try {
+            return !isPublicAddress(InetAddress.getByAddress(ipv4));
+        } catch (UnknownHostException ex) {
+            return true;
+        }
+    }
+
+    private boolean isIpv4Compatible(byte[] bytes) {
+        return allZero(bytes, 0, 12);
+    }
+
+    private boolean isNat64(byte[] bytes) {
+        return (bytes[0] & 0xff) == 0x00
+                && (bytes[1] & 0xff) == 0x64
+                && (bytes[2] & 0xff) == 0xff
+                && (bytes[3] & 0xff) == 0x9b
+                && allZero(bytes, 4, 12);
+    }
+
+    private boolean is6to4(byte[] bytes) {
+        return (bytes[0] & 0xff) == 0x20 && (bytes[1] & 0xff) == 0x02;
+    }
+
+    private boolean isTeredo(byte[] bytes) {
+        return (bytes[0] & 0xff) == 0x20
+                && (bytes[1] & 0xff) == 0x01
+                && bytes[2] == 0
+                && bytes[3] == 0;
+    }
+
+    private boolean allZero(byte[] bytes, int from, int to) {
+        for (int i = from; i < to; i++) {
+            if (bytes[i] != 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean isUniqueLocal(InetAddress address) {
