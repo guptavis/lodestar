@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: lodestar-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/lodestar}
+    username: ${DATABASE_USER:lodestar}
+    password: ${DATABASE_PASSWORD:lodestar}
+  flyway:
+    enabled: true
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+app:
+  base-url: ${APP_BASE_URL:http://localhost:3000}
+  poll-interval-ms: ${POLL_INTERVAL_MS:3600000}
+  retention-days: ${RETENTION_DAYS:90}
+  score-threshold: ${SCORE_THRESHOLD:40}
+  candidate-limit: ${CANDIDATE_LIMIT:20}
+  candidate-window-days: ${CANDIDATE_WINDOW_DAYS:7}
+  hourly-score-limit: ${HOURLY_SCORE_LIMIT:25}
+  daily-score-limit: ${DAILY_SCORE_LIMIT:500}
+  fetch:
+    connect-timeout: ${FETCH_CONNECT_TIMEOUT:10s}
+    read-timeout: ${FETCH_READ_TIMEOUT:10s}
+    max-bytes: ${FETCH_MAX_BYTES:2097152}
+    max-redirects: ${FETCH_MAX_REDIRECTS:5}
+    allow-private-addresses: ${ALLOW_PRIVATE_ADDRESSES:false}
+  deepseek:
+    base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+    api-key: ${DEEPSEEK_API_KEY:not-configured}
+    model: ${DEEPSEEK_MODEL:deepseek-flash}
+  ollama:
+    base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+    model: ${EMBEDDING_MODEL:nomic-embed-text-v1.5}
+  jobs:
+    worker-enabled: ${JOB_WORKER_ENABLED:true}
+logging:
+  level:
+    com.lodestar: INFO
