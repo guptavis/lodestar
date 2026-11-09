@@ -1,6 +1,7 @@
 package com.lodestar.fetch;
 
 import com.lodestar.config.AppProperties;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -10,14 +11,26 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 public class SafeHttpClient {
 
+    private static final Set<String> SENSITIVE_HEADERS =
+            Set.of("authorization", "cookie", "proxy-authorization");
+
     private final SsrfGuard guard;
     private final AppProperties properties;
     private final HttpClient http;
+    private final ScheduledExecutorService readTimeoutScheduler;
 
     public SafeHttpClient(SsrfGuard guard, AppProperties properties) {
         this.guard = guard;
@@ -26,18 +39,30 @@ public class SafeHttpClient {
                 .connectTimeout(properties.fetch().connectTimeout())
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
+        this.readTimeoutScheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "safe-http-read-timeout");
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    @PreDestroy
+    void shutdown() {
+        readTimeoutScheduler.shutdownNow();
     }
 
     public HttpResult get(String url, Map<String, String> headers) {
         String current = url;
+        Map<String, String> currentHeaders = new LinkedHashMap<>(headers);
         int redirects = 0;
         while (true) {
             guard.check(current);
-            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(current))
+            URI currentUri = URI.create(current);
+            HttpRequest.Builder request = HttpRequest.newBuilder(currentUri)
                     .timeout(properties.fetch().readTimeout())
                     .header("User-Agent", "Lodestar/1.0")
                     .GET();
-            headers.forEach((name, value) -> request.header(name, value));
+            currentHeaders.forEach((name, value) -> request.header(name, value));
             HttpResponse<InputStream> response;
             try {
                 response = http.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
@@ -57,11 +82,16 @@ public class SafeHttpClient {
                     String redirectSource = current;
                     String location = response.headers().firstValue("Location")
                             .orElseThrow(() -> new FetchException("Redirect without Location from " + redirectSource));
+                    URI nextUri;
                     try {
-                        current = URI.create(current).resolve(location).toString();
+                        nextUri = currentUri.resolve(location);
                     } catch (IllegalArgumentException ex) {
                         throw new FetchException("Invalid redirect location from " + current, ex);
                     }
+                    if (!sameOrigin(currentUri, nextUri)) {
+                        stripSensitiveHeaders(currentHeaders);
+                    }
+                    current = nextUri.toString();
                     redirects++;
                     continue;
                 } finally {
@@ -87,7 +117,40 @@ public class SafeHttpClient {
         return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
     }
 
+    private boolean sameOrigin(URI first, URI second) {
+        return scheme(first).equalsIgnoreCase(scheme(second))
+                && host(first).equalsIgnoreCase(host(second))
+                && effectivePort(first) == effectivePort(second);
+    }
+
+    private String scheme(URI uri) {
+        return uri.getScheme() == null ? "" : uri.getScheme();
+    }
+
+    private String host(URI uri) {
+        return uri.getHost() == null ? "" : uri.getHost();
+    }
+
+    private int effectivePort(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
+    private void stripSensitiveHeaders(Map<String, String> headers) {
+        headers.keySet().removeIf(name -> SENSITIVE_HEADERS.contains(name.toLowerCase(Locale.ROOT)));
+    }
+
     private byte[] readCapped(InputStream input, int maxBytes) {
+        AtomicBoolean timedOut = new AtomicBoolean(false);
+        ScheduledFuture<?> deadline = readTimeoutScheduler.schedule(() -> {
+            timedOut.set(true);
+            try {
+                input.close();
+            } catch (IOException ignored) {
+            }
+        }, properties.fetch().readTimeout().toMillis(), TimeUnit.MILLISECONDS);
         try (InputStream stream = input) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
@@ -102,7 +165,12 @@ public class SafeHttpClient {
             }
             return out.toByteArray();
         } catch (IOException ex) {
+            if (timedOut.get()) {
+                throw new FetchException("Response body read timed out", ex);
+            }
             throw new FetchException("Could not read response body", ex);
+        } finally {
+            deadline.cancel(false);
         }
     }
 }

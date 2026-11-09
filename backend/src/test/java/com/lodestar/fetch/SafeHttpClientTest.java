@@ -2,12 +2,18 @@ package com.lodestar.fetch;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.lodestar.config.AppProperties;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.configureFor;
@@ -159,6 +165,74 @@ class SafeHttpClientTest {
         assertThatThrownBy(() -> client(2_097_152, Duration.ofMillis(100), true)
                 .get(url("/slow"), Map.of()))
                 .isInstanceOf(FetchException.class);
+    }
+
+    @Test
+    void timesOutWhenBodyTricklesPastReadDeadline() throws Exception {
+        ExecutorService handlerExecutor = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "trickle-body-test");
+            thread.setDaemon(true);
+            return thread;
+        });
+        HttpServer raw = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        raw.setExecutor(handlerExecutor);
+        raw.createContext("/trickle", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream body = exchange.getResponseBody()) {
+                for (int i = 0; i < 20; i++) {
+                    body.write('x');
+                    body.flush();
+                    Thread.sleep(100);
+                }
+            } catch (IOException ignored) {
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        raw.start();
+        try {
+            assertThatThrownBy(() -> client(2_097_152, Duration.ofMillis(250), true)
+                    .get("http://127.0.0.1:" + raw.getAddress().getPort() + "/trickle", Map.of()))
+                    .isInstanceOf(FetchException.class)
+                    .hasMessageContaining("timed out");
+        } finally {
+            raw.stop(0);
+            handlerExecutor.shutdownNow();
+        }
+    }
+
+    @Test
+    void stripsSensitiveHeadersOnCrossOriginRedirect() {
+        WireMockServer other = new WireMockServer(options().dynamicPort());
+        other.start();
+        try {
+            stubFor(get(urlEqualTo("/start")).willReturn(aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", other.baseUrl() + "/final")));
+            other.stubFor(get(urlEqualTo("/final")).willReturn(aResponse()
+                    .withStatus(200)
+                    .withBody("ok")));
+
+            HttpResult result = client(2_097_152, Duration.ofSeconds(2), true).get(
+                    url("/start"),
+                    Map.of("Authorization", "Bearer secret",
+                            "Cookie", "session=secret",
+                            "Proxy-Authorization", "Basic secret",
+                            "X-Trace", "keep"));
+
+            assertThat(result.status()).isEqualTo(200);
+            verify(getRequestedFor(urlEqualTo("/start"))
+                    .withHeader("Authorization",
+                            com.github.tomakehurst.wiremock.client.WireMock.equalTo("Bearer secret")));
+            other.verify(getRequestedFor(urlEqualTo("/final"))
+                    .withoutHeader("Authorization")
+                    .withoutHeader("Cookie")
+                    .withoutHeader("Proxy-Authorization")
+                    .withHeader("X-Trace",
+                            com.github.tomakehurst.wiremock.client.WireMock.equalTo("keep")));
+        } finally {
+            other.stop();
+        }
     }
 
     private String url(String path) {
