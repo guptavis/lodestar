@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Hash Collision</title>
+    <link>https://h.example/</link>
+    <description>Same metadata, different bodies</description>
+    <item>
+      <title>Same Title</title>
+      <description>First body.</description>
+      <pubDate>Mon, 03 Nov 2025 09:00:00 GMT</pubDate>
+      <author>same@example.com</author>
+    </item>
+    <item>
+      <title>Same Title</title>
+      <description>Second body.</description>
+      <pubDate>Mon, 03 Nov 2025 09:00:00 GMT</pubDate>
+      <author>same@example.com</author>
+    </item>
+  </channel>
+</rss>

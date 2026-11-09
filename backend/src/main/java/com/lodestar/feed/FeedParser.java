@@ -3,11 +3,11 @@ package com.lodestar.feed;
 import com.rometools.rome.feed.synd.SyndContent;
 import com.rometools.rome.feed.synd.SyndEntry;
 import com.rometools.rome.feed.synd.SyndFeed;
+import com.rometools.rome.io.FeedException;
 import com.rometools.rome.io.SyndFeedInput;
-import com.rometools.rome.io.XmlReader;
 import org.springframework.stereotype.Component;
 
-import java.io.ByteArrayInputStream;
+import java.io.StringReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -21,11 +21,13 @@ import java.util.List;
 public class FeedParser {
 
     public ParsedFeed parse(String xml) {
+        if (xml == null) {
+            throw new FeedParseException("Feed XML must not be null", null);
+        }
         try {
             SyndFeedInput input = new SyndFeedInput();
             input.setAllowDoctypes(false);
-            SyndFeed feed = input.build(new XmlReader(
-                    new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))));
+            SyndFeed feed = input.build(new StringReader(xml));
             if (feed.getEntries() == null || feed.getEntries().isEmpty()) {
                 throw new FeedParseException("Feed contains no entries", null);
             }
@@ -39,7 +41,7 @@ public class FeedParser {
                     entries);
         } catch (FeedParseException ex) {
             throw ex;
-        } catch (Exception ex) {
+        } catch (FeedException | IllegalArgumentException ex) {
             throw new FeedParseException("Invalid RSS or Atom feed", ex);
         }
     }
@@ -54,20 +56,23 @@ public class FeedParser {
                 : entry.getUpdatedDate());
         String author = blankToNull(entry.getAuthor());
         String link = safeLink(entry.getLink());
+        String summary = blankToNull(HtmlText.strip(description(entry)));
+        String content = content(entry);
         String guid = blankToNull(entry.getUri());
         if (guid == null) {
             guid = link;
         }
         if (guid == null) {
             guid = sha256(title + "|" + (publishedAt == null ? "" : publishedAt) + "|"
-                    + (author == null ? "" : author));
+                    + (author == null ? "" : author) + "|" + (summary == null ? "" : summary)
+                    + "|" + (content == null ? "" : content));
         }
         return new ParsedEntry(
                 guid,
                 title,
                 link,
-                HtmlText.strip(description(entry)),
-                content(entry),
+                summary,
+                content,
                 publishedAt,
                 author);
     }

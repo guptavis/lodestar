@@ -68,6 +68,71 @@ class FeedParserTest {
                 .isInstanceOf(FeedParseException.class);
     }
 
+    @Test
+    void rejectsNullInput() {
+        assertThatThrownBy(() -> parser.parse(null))
+                .isInstanceOf(FeedParseException.class);
+    }
+
+    @Test
+    void preservesTextWhenPrologDeclaresDifferentCharset() throws Exception {
+        ParsedFeed feed = parser.parse(fixture("latin1-declared.xml"));
+
+        assertThat(feed.title()).isEqualTo("Café");
+        assertThat(feed.description()).isEqualTo("Résumé & more");
+        assertThat(feed.entries().getFirst().title()).isEqualTo("Crème brûlée");
+    }
+
+    @Test
+    void hashFallbackIncludesSummaryAndContent() throws Exception {
+        ParsedFeed feed = parser.parse(fixture("hash-collision.xml"));
+
+        String first = feed.entries().get(0).guid();
+        String second = feed.entries().get(1).guid();
+        assertThat(first).matches("[0-9a-f]{64}");
+        assertThat(second).matches("[0-9a-f]{64}");
+        assertThat(first).isNotEqualTo(second);
+        assertThat(parser.parse(fixture("hash-collision.xml")).entries().get(0).guid())
+                .isEqualTo(first);
+    }
+
+    @Test
+    void rejectsDoctypeDeclarations() throws Exception {
+        assertThatThrownBy(() -> parser.parse(fixture("doctype.xml")))
+                .isInstanceOf(FeedParseException.class)
+                .hasMessage("Invalid RSS or Atom feed");
+    }
+
+    @Test
+    void dropsUnsafeAndRelativeLinks() throws Exception {
+        ParsedFeed feed = parser.parse(fixture("unsafe-links.xml"));
+
+        assertThat(feed.siteUrl()).isNull();
+        assertThat(feed.entries()).hasSize(2);
+        assertThat(feed.entries()).allSatisfy(entry -> assertThat(entry.link()).isNull());
+    }
+
+    @Test
+    void normalizesBlankSummaryToNull() {
+        String xml = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <rss version="2.0">
+                  <channel>
+                    <title>Blank Summary</title>
+                    <link>https://b.example/</link>
+                    <description>Blank summary</description>
+                    <item>
+                      <title>Blank</title>
+                      <link>https://b.example/1</link>
+                      <description><![CDATA[<p> </p>]]></description>
+                    </item>
+                  </channel>
+                </rss>
+                """;
+
+        assertThat(parser.parse(xml).entries().getFirst().summary()).isNull();
+    }
+
     private String fixture(String name) throws IOException {
         try (InputStream input = getClass().getResourceAsStream("/fixtures/" + name)) {
             if (input == null) {
