@@ -15,17 +15,23 @@ public class InMemoryRateLimiter {
     private final ConcurrentHashMap<String, Deque<Instant>> hits = new ConcurrentHashMap<>();
 
     public void check(String key, int limit, Duration window) {
-        Instant now = Instant.now();
-        Deque<Instant> events = hits.computeIfAbsent(key, ignored -> new ArrayDeque<>());
-        synchronized (events) {
+        boolean[] rejected = new boolean[1];
+        hits.compute(key, (ignored, existing) -> {
+            Instant now = Instant.now();
             Instant cutoff = now.minus(window);
+            Deque<Instant> events = existing == null ? new ArrayDeque<>() : existing;
             while (!events.isEmpty() && events.peekFirst().isBefore(cutoff)) {
                 events.removeFirst();
             }
             if (events.size() >= limit) {
-                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "Rate limit exceeded");
+                rejected[0] = true;
+                return events.isEmpty() ? null : events;
             }
             events.addLast(now);
+            return events;
+        });
+        if (rejected[0]) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "Rate limit exceeded");
         }
     }
 }

@@ -8,8 +8,11 @@ import com.lodestar.fetch.FetchException;
 import com.lodestar.fetch.HttpResult;
 import com.lodestar.fetch.SafeHttpClient;
 import com.lodestar.jobs.JobRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.util.List;
@@ -19,6 +22,7 @@ import java.util.UUID;
 @Service
 public class FeedService {
 
+    private static final Logger log = LoggerFactory.getLogger(FeedService.class);
     private static final int ADDITIONS_PER_HOUR = 10;
 
     private final FeedRepository feeds;
@@ -28,6 +32,7 @@ public class FeedService {
     private final JobRepository jobs;
     private final InMemoryRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate transactions;
 
     public FeedService(
             FeedRepository feeds,
@@ -36,7 +41,8 @@ public class FeedService {
             FeedParser parser,
             JobRepository jobs,
             InMemoryRateLimiter rateLimiter,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            TransactionTemplate transactions) {
         this.feeds = feeds;
         this.subscriptions = subscriptions;
         this.http = http;
@@ -44,9 +50,13 @@ public class FeedService {
         this.jobs = jobs;
         this.rateLimiter = rateLimiter;
         this.objectMapper = objectMapper;
+        this.transactions = transactions;
     }
 
     public record AddResult(Feed feed, boolean createdSubscription) {
+    }
+
+    private record SubscriptionOutcome(long feedId, boolean created) {
     }
 
     public AddResult add(UUID userId, String rawUrl) {
@@ -58,7 +68,8 @@ public class FeedService {
                     "Accept", "application/rss+xml, application/atom+xml, "
                             + "application/xml, text/xml, */*"));
         } catch (FetchException ex) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Could not fetch feed URL", ex.getMessage());
+            log.warn("Could not fetch feed URL {}", url, ex);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Could not fetch feed URL");
         }
         if (response.status() != 200) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
@@ -71,12 +82,18 @@ public class FeedService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "URL is not a valid RSS or Atom feed");
         }
-        long feedId = feeds.upsert(url, parsed.siteUrl(), parsed.title(), parsed.description());
-        boolean created = subscriptions.subscribe(userId, feedId);
-        if (created) {
-            jobs.enqueue("poll_feed", payload(Map.of("feedId", feedId)));
-        }
-        return new AddResult(feeds.findById(feedId).orElseThrow(), created);
+        SubscriptionOutcome outcome = transactions.execute(status -> {
+            long feedId = feeds.upsert(url, parsed.siteUrl(), parsed.title(), parsed.description());
+            boolean created = subscriptions.subscribe(userId, feedId);
+            if (created) {
+                String body = payload(Map.of("feedId", feedId));
+                if (!jobs.existsPending("poll_feed", body)) {
+                    jobs.enqueue("poll_feed", body);
+                }
+            }
+            return new SubscriptionOutcome(feedId, created);
+        });
+        return new AddResult(feeds.findById(outcome.feedId()).orElseThrow(), outcome.created());
     }
 
     public List<Feed> list(UUID userId) {
