@@ -1,0 +1,147 @@
+package com.lodestar.article;
+
+import com.lodestar.common.VectorUtils;
+import com.lodestar.feed.ParsedEntry;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public class ArticleRepository {
+
+    public static final RowMapper<Article> MAPPER = (rs, rowNum) -> new Article(
+            rs.getLong("id"),
+            rs.getLong("feed_id"),
+            rs.getString("guid"),
+            rs.getString("title"),
+            rs.getString("link"),
+            rs.getString("summary"),
+            rs.getString("content"),
+            rs.getString("full_content"),
+            rs.getTimestamp("full_content_fetched_at") == null
+                    ? null : rs.getTimestamp("full_content_fetched_at").toInstant(),
+            rs.getTimestamp("published_at") == null
+                    ? null : rs.getTimestamp("published_at").toInstant(),
+            rs.getTimestamp("fetched_at").toInstant(),
+            VectorUtils.parse(rs.getString("embedding")),
+            rs.getString("embedding_model"),
+            rs.getTimestamp("embedded_at") == null
+                    ? null : rs.getTimestamp("embedded_at").toInstant());
+
+    private final JdbcClient jdbc;
+
+    public ArticleRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public long upsert(long feedId, ParsedEntry entry) {
+        return jdbc.sql("""
+                        insert into articles (feed_id, guid, title, link, summary, content, published_at)
+                        values (:feedId, :guid, :title, :link, :summary, :content, :publishedAt)
+                        on conflict (feed_id, guid) do update set
+                            title = excluded.title,
+                            link = excluded.link,
+                            summary = excluded.summary,
+                            content = excluded.content,
+                            published_at = coalesce(excluded.published_at, articles.published_at),
+                            full_content = case when
+                                (articles.title, articles.summary, articles.content)
+                                    is distinct from
+                                (excluded.title, excluded.summary, excluded.content)
+                                then null else articles.full_content end,
+                            full_content_fetched_at = case when
+                                (articles.title, articles.summary, articles.content)
+                                    is distinct from
+                                (excluded.title, excluded.summary, excluded.content)
+                                then null else articles.full_content_fetched_at end,
+                            embedding = case when
+                                (articles.title, articles.summary, articles.content)
+                                    is distinct from
+                                (excluded.title, excluded.summary, excluded.content)
+                                then null else articles.embedding end,
+                            embedding_model = case when
+                                (articles.title, articles.summary, articles.content)
+                                    is distinct from
+                                (excluded.title, excluded.summary, excluded.content)
+                                then null else articles.embedding_model end,
+                            embedded_at = case when
+                                (articles.title, articles.summary, articles.content)
+                                    is distinct from
+                                (excluded.title, excluded.summary, excluded.content)
+                                then null else articles.embedded_at end
+                        returning id
+                        """)
+                .param("feedId", feedId)
+                .param("guid", entry.guid())
+                .param("title", entry.title())
+                .param("link", entry.link())
+                .param("summary", entry.summary())
+                .param("content", entry.content())
+                .param("publishedAt",
+                        entry.publishedAt() == null ? null : Timestamp.from(entry.publishedAt()))
+                .query(Long.class)
+                .single();
+    }
+
+    public Optional<Article> findById(long id) {
+        return jdbc.sql("select * from articles where id = :id")
+                .param("id", id)
+                .query(MAPPER)
+                .list()
+                .stream()
+                .findFirst();
+    }
+
+    public List<Article> findUnembedded(long feedId, int limit) {
+        return jdbc.sql("""
+                        select * from articles
+                        where feed_id = :feedId and embedding is null
+                        order by id
+                        limit :limit
+                        """)
+                .param("feedId", feedId)
+                .param("limit", limit)
+                .query(MAPPER)
+                .list();
+    }
+
+    public int countUnembedded(long feedId) {
+        Integer count = jdbc.sql("""
+                        select count(*) from articles
+                        where feed_id = :feedId and embedding is null
+                        """)
+                .param("feedId", feedId)
+                .query(Integer.class)
+                .single();
+        return count == null ? 0 : count;
+    }
+
+    public void updateEmbedding(long id, float[] embedding, String model) {
+        jdbc.sql("""
+                        update articles set embedding = cast(:embedding as vector),
+                            embedding_model = :model, embedded_at = now()
+                        where id = :id
+                        """)
+                .param("embedding", VectorUtils.toSql(embedding))
+                .param("model", model)
+                .param("id", id)
+                .update();
+    }
+
+    public void updateFullContent(long id, String fullContent, Instant fetchedAt) {
+        jdbc.sql("""
+                        update articles set full_content = :content,
+                            full_content_fetched_at = :fetchedAt
+                        where id = :id
+                        """)
+                .param("content", fullContent)
+                .param("fetchedAt", Timestamp.from(fetchedAt))
+                .param("id", id)
+                .update();
+    }
+}
