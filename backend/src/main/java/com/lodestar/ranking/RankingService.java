@@ -124,7 +124,9 @@ public class RankingService {
                     : item.candidate().feedTitle().replace("\"", "'");
             prompt.append("<article id=\"").append(article.id())
                     .append("\" source=\"").append(source)
-                    .append("\">\nTitle: ").append(article.title()).append("\nText: ")
+                    .append("\">\nTitle: ")
+                    .append(article.title() == null ? "" : article.title())
+                    .append("\nText: ")
                     .append(truncate(item.text() == null ? "" : item.text(), 6000))
                     .append("\n</article>\n\n");
         }

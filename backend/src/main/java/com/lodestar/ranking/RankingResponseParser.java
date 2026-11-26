@@ -25,6 +25,9 @@ public class RankingResponseParser {
         } catch (Exception ex) {
             throw new RankingParseException("Model output is not valid JSON", ex);
         }
+        if (root == null || root.isNull() || root.isMissingNode()) {
+            throw new RankingParseException("Model output is empty");
+        }
         JsonNode array = root.isArray() ? root : root.path("scores");
         if (!array.isArray()) {
             throw new RankingParseException("Model output does not contain a scores array");

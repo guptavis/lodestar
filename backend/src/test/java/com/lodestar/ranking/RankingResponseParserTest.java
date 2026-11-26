@@ -54,4 +54,15 @@ class RankingResponseParserTest {
         assertThatThrownBy(() -> parser.parse("not json", Set.of(1L)))
                 .isInstanceOf(RankingParseException.class);
     }
+
+    @Test
+    void rejectsEmptyOrWhitespaceOnlyOutput() {
+        assertThatThrownBy(() -> parser.parse("", Set.of(1L)))
+                .isInstanceOf(RankingParseException.class)
+                .hasMessageContaining("empty");
+
+        assertThatThrownBy(() -> parser.parse("   ", Set.of(1L)))
+                .isInstanceOf(RankingParseException.class)
+                .hasMessageContaining("empty");
+    }
 }
