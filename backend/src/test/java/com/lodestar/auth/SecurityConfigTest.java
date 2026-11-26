@@ -7,6 +7,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.test.annotation.DirtiesContext;
@@ -39,10 +41,20 @@ class SecurityConfigTest {
     @Qualifier("lodestarOidcUserService")
     OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService;
 
+    @Autowired
+    ClientRegistrationRepository clientRegistrationRepository;
+
     @Test
     void productionOidcChainWiresWithoutDevProfile() throws Exception {
         assertThat(oidcUserService).isNotNull();
         mvc.perform(get("/api/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void googleRegistrationResolvesWithProviderMetadata() {
+        ClientRegistration google = clientRegistrationRepository.findByRegistrationId("google");
+        assertThat(google).isNotNull();
+        assertThat(google.getProviderDetails().getAuthorizationUri()).isNotNull();
     }
 }

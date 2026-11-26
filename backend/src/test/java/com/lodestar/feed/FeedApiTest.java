@@ -216,6 +216,28 @@ class FeedApiTest extends PostgresTestBase {
     }
 
     @Test
+    void doesNotReenqueuePollJobWhileOneIsRunning() throws Exception {
+        User first = newUser("running-a");
+        User second = newUser("running-b");
+        stubFeed("/running.xml");
+        String body = "{\"url\":\"" + server.baseUrl() + "/running.xml\"}";
+
+        mvc.perform(post("/api/feeds").with(csrf())
+                        .with(authentication(tokenFor(first)))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+
+        jdbc.sql("update jobs set status = 'running' where type = 'poll_feed'").update();
+
+        mvc.perform(post("/api/feeds").with(csrf())
+                        .with(authentication(tokenFor(second)))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+
+        assertThat(pollJobCount()).isEqualTo(1);
+    }
+
+    @Test
     void enqueuesOnlyOnePollJobWhenTwoUsersAddTheSameNewFeedConcurrently() throws Exception {
         User first = newUser("concurrent-a");
         User second = newUser("concurrent-b");

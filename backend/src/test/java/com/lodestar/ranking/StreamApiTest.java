@@ -14,6 +14,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -108,6 +111,24 @@ class StreamApiTest extends PostgresTestBase {
     void rejectsInvalidPageSizes() throws Exception {
         mvc.perform(get("/api/items").param("size", "100"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void returns405ProblemJsonForUnsupportedMethod() throws Exception {
+        mvc.perform(post("/api/items").with(csrf()))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.status").value(405));
+    }
+
+    @Test
+    void returns415ProblemJsonForUnsupportedMediaType() throws Exception {
+        mvc.perform(post("/api/feeds").with(csrf())
+                        .contentType("text/plain")
+                        .content("not json"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.status").value(415));
     }
 
     private long feed(String url) {

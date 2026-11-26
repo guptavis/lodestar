@@ -87,7 +87,7 @@ public class FeedService {
             boolean created = subscriptions.subscribe(userId, feedId);
             if (created) {
                 String body = payload(Map.of("feedId", feedId));
-                if (!jobs.existsPending("poll_feed", body)) {
+                if (!jobs.existsActive("poll_feed", body)) {
                     jobs.enqueue("poll_feed", body);
                 }
             }

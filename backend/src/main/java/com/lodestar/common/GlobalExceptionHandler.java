@@ -7,7 +7,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -60,6 +64,21 @@ public class GlobalExceptionHandler {
         return response(problem);
     }
 
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ProblemDetail> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return errorResponse(ex);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ProblemDetail> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
+        return errorResponse(ex);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ProblemDetail> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return errorResponse(ex);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
         log.error("Unhandled request failure", ex);
@@ -67,6 +86,17 @@ public class GlobalExceptionHandler {
                 org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error");
         problem.setTitle("Internal server error");
         return response(problem);
+    }
+
+    private ResponseEntity<ProblemDetail> errorResponse(ErrorResponse ex) {
+        ProblemDetail problem = ex.getBody();
+        if (problem == null) {
+            problem = ProblemDetail.forStatus(ex.getStatusCode());
+        }
+        return ResponseEntity.status(ex.getStatusCode())
+                .headers(ex.getHeaders())
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 
     private ResponseEntity<ProblemDetail> response(ProblemDetail problem) {

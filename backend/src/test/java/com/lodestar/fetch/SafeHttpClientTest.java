@@ -235,6 +235,20 @@ class SafeHttpClientTest {
         }
     }
 
+    @Test
+    void decodesBodyUsingContentTypeCharset() {
+        byte[] latin1 = new byte[]{'C', 'a', 'f', (byte) 0xE9};
+        stubFor(get(urlEqualTo("/latin1")).willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/rss+xml; charset=ISO-8859-1")
+                .withBody(latin1)));
+
+        HttpResult result = client(2_097_152, Duration.ofSeconds(2), true)
+                .get(url("/latin1"), Map.of());
+
+        assertThat(result.bodyAsString()).isEqualTo("Café");
+    }
+
     private String url(String path) {
         return server.baseUrl() + path;
     }
