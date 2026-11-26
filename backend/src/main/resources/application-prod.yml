@@ -1,0 +1,10 @@
+app:
+  auth:
+    dev-enabled: false
+  ai:
+    fake: false
+
+logging:
+  structured:
+    format:
+      console: ecs
