@@ -141,6 +141,19 @@ public class JobRepository {
         return count != null && count > 0;
     }
 
+    public boolean existsActive(String type, String payloadJson) {
+        Integer count = jdbc.sql("""
+                        select count(*) from jobs
+                        where status in ('pending', 'running') and type = :type
+                            and payload = cast(:payload as jsonb)
+                        """)
+                .param("type", type)
+                .param("payload", payloadJson)
+                .query(Integer.class)
+                .single();
+        return count != null && count > 0;
+    }
+
     public Optional<Job> findById(long id) {
         return jdbc.sql("select * from jobs where id = :id")
                 .param("id", id)

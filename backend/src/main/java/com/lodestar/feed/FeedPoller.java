@@ -63,6 +63,7 @@ public class FeedPoller {
         try {
             response = http.get(feed.feedUrl(), headers);
             if (response.status() == 304) {
+                ensureEmbeddingJob(feedId);
                 feeds.recordNotModified(feedId, Instant.now());
                 return new PollResult(0, true);
             }
@@ -71,27 +72,43 @@ public class FeedPoller {
             }
             parsed = parser.parse(response.bodyAsString());
         } catch (RuntimeException ex) {
-            String message = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-            feeds.recordFailure(feedId, truncate(message), Instant.now());
-            log.warn("Poll failed for feed {}: {}", feedId, message);
+            recordFailure(feedId, ex);
             throw ex;
         }
 
         int upserted = 0;
-        for (ParsedEntry entry : parsed.entries()) {
-            articles.upsert(feedId, entry);
-            upserted++;
-        }
-        feeds.recordSuccess(feedId, response.etag(), response.lastModified(), Instant.now());
-
-        if (articles.countUnembedded(feedId) > 0) {
-            String payload = payload(Map.of("feedId", feedId));
-            if (!jobs.existsPending("embed_articles", payload)) {
-                jobs.enqueue("embed_articles", payload);
+        try {
+            for (ParsedEntry entry : parsed.entries()) {
+                articles.upsert(feedId, entry);
+                upserted++;
             }
+            ensureEmbeddingJob(feedId);
+            feeds.recordSuccess(feedId, response.etag(), response.lastModified(), Instant.now());
+        } catch (RuntimeException ex) {
+            recordFailure(feedId, ex);
+            throw ex;
         }
         log.info("Polled feed {}: {} entries", feedId, upserted);
         return new PollResult(upserted, false);
+    }
+
+    private void ensureEmbeddingJob(long feedId) {
+        if (articles.countUnembedded(feedId) > 0) {
+            String payload = payload(Map.of("feedId", feedId));
+            if (!jobs.existsActive("embed_articles", payload)) {
+                jobs.enqueue("embed_articles", payload);
+            }
+        }
+    }
+
+    private void recordFailure(long feedId, RuntimeException ex) {
+        String message = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+        try {
+            feeds.recordFailure(feedId, truncate(message), Instant.now());
+        } catch (RuntimeException recordEx) {
+            ex.addSuppressed(recordEx);
+        }
+        log.warn("Poll failed for feed {}: {}", feedId, message);
     }
 
     private String payload(Map<String, Object> value) {

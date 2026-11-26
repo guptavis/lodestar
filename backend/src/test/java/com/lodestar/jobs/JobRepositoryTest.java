@@ -88,6 +88,19 @@ class JobRepositoryTest extends PostgresTestBase {
     }
 
     @Test
+    void detectsPendingAndRunningJobsWithMatchingPayload() {
+        assertThat(jobs.existsActive("active-test", "{\"a\":1}")).isFalse();
+
+        jobs.enqueue("active-test", "{\"a\":1}");
+        assertThat(jobs.existsActive("active-test", "{\"a\":1}")).isTrue();
+        assertThat(jobs.existsActive("active-test", "{\"a\":2}")).isFalse();
+        assertThat(jobs.existsActive("other-test", "{\"a\":1}")).isFalse();
+
+        jobs.claim("active-worker").orElseThrow();
+        assertThat(jobs.existsActive("active-test", "{\"a\":1}")).isTrue();
+    }
+
+    @Test
     void ignoresLateCompletionAndFailureFromWorkerAfterStaleRelease() {
         Job enqueued = jobs.enqueue("fence-test", "{}");
         Job original = jobs.claim("slow-worker").orElseThrow();

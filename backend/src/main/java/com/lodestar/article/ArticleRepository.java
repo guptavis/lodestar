@@ -45,7 +45,7 @@ public class ArticleRepository {
                         values (:feedId, :guid, :title, :link, :summary, :content, :publishedAt)
                         on conflict (feed_id, guid) do update set
                             title = excluded.title,
-                            link = excluded.link,
+                            link = coalesce(excluded.link, articles.link),
                             summary = excluded.summary,
                             content = excluded.content,
                             published_at = coalesce(excluded.published_at, articles.published_at),
