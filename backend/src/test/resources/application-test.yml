@@ -2,6 +2,8 @@ spring:
   flyway:
     connect-retries: 10
 app:
+  ai:
+    fake: false
   poll-initial-delay-ms: 86400000
   score-dispatch-initial-delay-ms: 86400000
   retention-cron: "-"

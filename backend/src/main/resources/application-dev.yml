@@ -1,3 +1,5 @@
 app:
   auth:
     dev-enabled: true
+  ai:
+    fake: true

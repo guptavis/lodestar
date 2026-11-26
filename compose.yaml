@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: lodestar
       POSTGRES_USER: lodestar
-      POSTGRES_PASSWORD: lodestar
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-lodestar}
     ports:
       - "5432:5432"
     volumes:
@@ -15,5 +15,62 @@ services:
       timeout: 3s
       retries: 20
 
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/lodestar
+      DATABASE_USER: lodestar
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-lodestar}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-not-configured}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-not-configured}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-not-configured}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text-v1.5}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      ALLOW_PRIVATE_ADDRESSES: ${ALLOW_PRIVATE_ADDRESSES:-false}
+      POLL_INTERVAL_MS: ${POLL_INTERVAL_MS:-3600000}
+      RETENTION_DAYS: ${RETENTION_DAYS:-90}
+      SCORE_THRESHOLD: ${SCORE_THRESHOLD:-40}
+      CANDIDATE_LIMIT: ${CANDIDATE_LIMIT:-20}
+      CANDIDATE_WINDOW_DAYS: ${CANDIDATE_WINDOW_DAYS:-7}
+      HOURLY_SCORE_LIMIT: ${HOURLY_SCORE_LIMIT:-25}
+      DAILY_SCORE_LIMIT: ${DAILY_SCORE_LIMIT:-500}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ./web
+      args:
+        BACKEND_URL: http://api:8080
+    environment:
+      BACKEND_URL: http://api:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - lodestar-ollama:/root/.ollama
+
 volumes:
   lodestar-pg:
+  lodestar-ollama:
