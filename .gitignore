@@ -3,6 +3,7 @@ web/node_modules/
 web/.next/
 web/playwright-report/
 web/test-results/
+*.tsbuildinfo
 .env
 .DS_Store
 *.log
