@@ -91,3 +91,63 @@ test("settings saves the interest profile", async ({ page }) => {
   await expect(page.getByText(/Saved\. Your stream will refill/)).toBeVisible();
   expect(saved).toBe("database storage engines and developer tooling");
 });
+
+test("ignores a stale in-flight response after a filter change", async ({ page }) => {
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
+
+  let releasePage1!: () => void;
+  const page1Gate = new Promise<void>((resolve) => { releasePage1 = resolve; });
+  let page1Started = false;
+
+  await page.route("**/api/items**", async (route) => {
+    const url = new URL(route.request().url());
+    const pageNumber = url.searchParams.get("page");
+    const minScore = url.searchParams.get("minScore");
+    if (minScore === "80") {
+      return route.fulfill({ json: { items: [], page: 0, size: 20, hasMore: false } });
+    }
+    if (pageNumber === "0") {
+      return route.fulfill({
+        json: { items: [item(1, "First article", 91), item(2, "Second article", 70)], page: 0, size: 20, hasMore: true },
+      });
+    }
+    page1Started = true;
+    await page1Gate;
+    return route.fulfill({
+      json: { items: [item(3, "Stale article", 60)], page: 1, size: 20, hasMore: false },
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
+
+  await page.mouse.wheel(0, 3000);
+  await expect.poll(() => page1Started).toBe(true);
+
+  await page.getByLabel("Minimum relevance").selectOption("80");
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
+
+  releasePage1();
+
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("heading", { name: "Stale article" })).toHaveCount(0);
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
+});
+
+test("dedupes items repeated across pages", async ({ page }) => {
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
+  await page.route("**/api/items**", (route) => {
+    const pageNumber = new URL(route.request().url()).searchParams.get("page");
+    return route.fulfill({
+      json: pageNumber === "0"
+        ? { items: [item(1, "First article", 91)], page: 0, size: 20, hasMore: true }
+        : { items: [item(1, "First article", 91), item(2, "Second article", 70)], page: 1, size: 20, hasMore: false },
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Second article" })).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole("heading", { name: "First article" })).toHaveCount(1);
+});

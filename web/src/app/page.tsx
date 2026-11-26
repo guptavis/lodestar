@@ -8,6 +8,13 @@ import { ItemCard } from "@/components/ItemCard";
 import { api, ApiError, type Feed, type ScoredItem, type StreamPage } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
 
+function mergeItems(current: ScoredItem[], incoming: ScoredItem[]): ScoredItem[] {
+  const merged = new Map<number, ScoredItem>();
+  for (const item of current) merged.set(item.articleId, item);
+  for (const item of incoming) merged.set(item.articleId, item);
+  return [...merged.values()];
+}
+
 export default function HomePage() {
   return (
     <Suspense fallback={<p className="text-sm text-slate-500">Loading your stream…</p>}>
@@ -33,6 +40,7 @@ function Stream() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const loadingRef = useRef(false);
+  const requestSeq = useRef(0);
   const sentinel = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -44,7 +52,7 @@ function Stream() {
   }, []);
 
   const loadPage = useCallback(async (nextPage: number) => {
-    if (loadingRef.current) return;
+    const seq = ++requestSeq.current;
     loadingRef.current = true;
     setLoading(true);
     setError(null);
@@ -57,18 +65,22 @@ function Stream() {
     if (since) query.set("since", since);
     try {
       const data = await api<StreamPage>(`/api/items?${query.toString()}`);
-      setItems((current) => nextPage === 0 ? data.items : [...current, ...data.items]);
+      if (requestSeq.current !== seq) return;
+      setItems((current) => nextPage === 0 ? data.items : mergeItems(current, data.items));
       setPage(nextPage);
       setHasMore(data.hasMore);
     } catch (cause) {
+      if (requestSeq.current !== seq) return;
       if (cause instanceof ApiError && cause.status === 401) {
         router.replace("/login");
         return;
       }
       setError(cause instanceof Error ? cause.message : "Could not load your stream");
     } finally {
-      loadingRef.current = false;
-      setLoading(false);
+      if (requestSeq.current === seq) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
     }
   }, [feedId, minScore, router, since]);
 
@@ -76,7 +88,6 @@ function Stream() {
     setItems([]);
     setHasMore(true);
     setPage(0);
-    loadingRef.current = false;
     void loadPage(0);
   }, [loadPage]);
 
