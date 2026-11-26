@@ -37,7 +37,7 @@ public class ScoreDispatcher {
         int enqueued = 0;
         for (UUID userId : candidates.usersWithCandidates(properties.candidateWindowDays())) {
             String payload = payload(userId);
-            if (!jobs.existsPending("score_user_articles", payload)) {
+            if (!jobs.existsActive("score_user_articles", payload)) {
                 jobs.enqueue("score_user_articles", payload);
                 enqueued++;
             }

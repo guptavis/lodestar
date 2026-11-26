@@ -53,7 +53,7 @@ public class FeedPollScheduler {
         int enqueued = 0;
         for (Long feedId : feeds.findPollable(cutoff)) {
             String payload = payload(feedId);
-            if (!jobs.existsPending("poll_feed", payload)) {
+            if (!jobs.existsActive("poll_feed", payload)) {
                 jobs.enqueue("poll_feed", payload);
                 enqueued++;
             }

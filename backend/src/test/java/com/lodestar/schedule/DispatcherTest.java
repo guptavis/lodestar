@@ -73,6 +73,29 @@ class DispatcherTest extends PostgresTestBase {
         assertThat(jobs).isEqualTo(1);
     }
 
+    @Test
+    void doesNotReenqueueWhileScoreJobIsRunning() {
+        assertThat(dispatcher.dispatch()).isEqualTo(1);
+        jdbc.sql("""
+                        update jobs set status = 'running'
+                        where type = 'score_user_articles'
+                            and payload ->> 'userId' = :userId
+                        """)
+                .param("userId", userId.toString())
+                .update();
+
+        assertThat(dispatcher.dispatch()).isZero();
+
+        Integer jobs = jdbc.sql("""
+                        select count(*) from jobs
+                        where type = 'score_user_articles'
+                            and payload ->> 'userId' = :userId
+                        """)
+                .param("userId", userId.toString())
+                .query(Integer.class).single();
+        assertThat(jobs).isEqualTo(1);
+    }
+
     private float[] vector() {
         float[] vector = new float[768];
         vector[0] = 1f;
