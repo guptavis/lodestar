@@ -102,6 +102,17 @@ public class UserRepository {
                 .map(com.lodestar.common.VectorUtils::parse);
     }
 
+    public void updateTasteVector(UUID id, float[] tasteVector) {
+        jdbc.sql("""
+                        update users set taste_vector = cast(:taste as vector),
+                            updated_at = now()
+                        where id = :id
+                        """)
+                .param("taste", com.lodestar.common.VectorUtils.toSql(tasteVector))
+                .param("id", id)
+                .update();
+    }
+
     public java.util.Optional<float[]> findTasteVector(UUID id) {
         return jdbc.sql("""
                         select coalesce(taste_vector::text, '') as value

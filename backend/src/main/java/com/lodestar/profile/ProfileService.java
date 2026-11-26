@@ -53,6 +53,7 @@ public class ProfileService {
                     () -> new ApiException(HttpStatus.UNAUTHORIZED, "User no longer exists"));
             users.updateVectors(userId, profileVector, profileVector);
 
+            jobs.enqueue("recompute_taste", payload(Map.of("userId", userId.toString())));
             jobs.enqueue("score_user_articles", payload(Map.of("userId", userId.toString())));
             return users.findById(userId).orElseThrow();
         });

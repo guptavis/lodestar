@@ -10,6 +10,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public class ArticleRepository {
@@ -131,6 +132,25 @@ public class ArticleRepository {
                 .param("model", model)
                 .param("id", id)
                 .update();
+    }
+
+    public List<float[]> findEmbeddingsForFeedback(UUID userId, String action) {
+        return jdbc.sql("""
+                        select a.embedding::text as value
+                        from feedback fb
+                        join articles a on a.id = fb.article_id
+                        where fb.user_id = :userId and fb.action = :action
+                            and a.embedding is not null
+                        order by fb.updated_at desc
+                        """)
+                .param("userId", userId)
+                .param("action", action)
+                .query(String.class)
+                .list()
+                .stream()
+                .map(VectorUtils::parse)
+                .filter(java.util.Objects::nonNull)
+                .toList();
     }
 
     public void updateFullContent(long id, String fullContent, Instant fetchedAt) {
