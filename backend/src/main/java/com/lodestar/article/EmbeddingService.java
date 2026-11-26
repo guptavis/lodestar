@@ -16,6 +16,7 @@ public class EmbeddingService {
     private static final int BATCH_SIZE = 32;
     private static final int MAX_ATTEMPTS = 3;
     private static final int MAX_TEXT_LENGTH = 8000;
+    private static final int EMBEDDING_DIMENSION = 768;
 
     private final ArticleRepository articles;
     private final EmbeddingClient embeddings;
@@ -39,6 +40,7 @@ public class EmbeddingService {
             }
             List<String> texts = batch.stream().map(this::embeddingText).toList();
             List<float[]> vectors = embedWithRetry(texts);
+            validateVectors(texts, vectors);
             for (int i = 0; i < batch.size(); i++) {
                 articles.updateEmbedding(
                         batch.get(i).id(), vectors.get(i), properties.ollama().model());
@@ -47,14 +49,28 @@ public class EmbeddingService {
         }
     }
 
-    private String embeddingText(Article article) {
+    String embeddingText(Article article) {
         String body = article.content() != null && !article.content().isBlank()
                 ? article.content()
                 : article.summary();
-        String text = article.title() + "\n\n" + (body == null ? "" : body);
+        String title = article.title() != null ? article.title() : "";
+        String text = title + "\n\n" + (body == null ? "" : body);
         return text.length() <= MAX_TEXT_LENGTH
                 ? text
                 : text.substring(0, MAX_TEXT_LENGTH);
+    }
+
+    private void validateVectors(List<String> texts, List<float[]> vectors) {
+        if (vectors.size() != texts.size()) {
+            throw new EmbeddingException("Embedding returned " + vectors.size()
+                    + " vectors for " + texts.size() + " texts");
+        }
+        for (float[] vector : vectors) {
+            if (vector.length != EMBEDDING_DIMENSION) {
+                throw new EmbeddingException("Embedding returned vector of dimension "
+                        + vector.length + ", expected " + EMBEDDING_DIMENSION);
+            }
+        }
     }
 
     private List<float[]> embedWithRetry(List<String> texts) {
@@ -65,7 +81,9 @@ public class EmbeddingService {
             } catch (EmbeddingException ex) {
                 last = ex;
                 log.warn("Embedding attempt {} failed: {}", attempt, ex.getMessage());
-                sleep(attempt);
+                if (attempt < MAX_ATTEMPTS) {
+                    sleep(attempt);
+                }
             }
         }
         throw last == null ? new EmbeddingException("Embedding failed") : last;
