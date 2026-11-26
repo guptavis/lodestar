@@ -1,26 +1,161 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { FilterBar } from "@/components/FilterBar";
+import { ItemCard } from "@/components/ItemCard";
+import { api, ApiError, type Feed, type ScoredItem, type StreamPage } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
 
 export default function HomePage() {
-  const { me, error } = useMe(true);
+  return (
+    <Suspense fallback={<p className="text-sm text-slate-500">Loading your stream…</p>}>
+      <Stream />
+    </Suspense>
+  );
+}
 
-  if (error) {
-    return <p className="text-sm text-red-600">{error}</p>;
+function Stream() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { me, error: meError } = useMe(true);
+
+  const minScore = Number(searchParams.get("minScore") ?? "40");
+  const feedIdValue = searchParams.get("feedId");
+  const feedId = feedIdValue ? Number(feedIdValue) : null;
+  const since = searchParams.get("since");
+
+  const [feeds, setFeeds] = useState<Feed[]>([]);
+  const [items, setItems] = useState<ScoredItem[]>([]);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const loadingRef = useRef(false);
+  const sentinel = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api<Feed[]>("/api/feeds")
+      .then((value) => { if (active) setFeeds(value); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const loadPage = useCallback(async (nextPage: number) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setLoading(true);
+    setError(null);
+    const query = new URLSearchParams({
+      minScore: String(minScore),
+      page: String(nextPage),
+      size: "20",
+    });
+    if (feedId !== null) query.set("feedId", String(feedId));
+    if (since) query.set("since", since);
+    try {
+      const data = await api<StreamPage>(`/api/items?${query.toString()}`);
+      setItems((current) => nextPage === 0 ? data.items : [...current, ...data.items]);
+      setPage(nextPage);
+      setHasMore(data.hasMore);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      setError(cause instanceof Error ? cause.message : "Could not load your stream");
+    } finally {
+      loadingRef.current = false;
+      setLoading(false);
+    }
+  }, [feedId, minScore, router, since]);
+
+  useEffect(() => {
+    setItems([]);
+    setHasMore(true);
+    setPage(0);
+    loadingRef.current = false;
+    void loadPage(0);
+  }, [loadPage]);
+
+  useEffect(() => {
+    const target = sentinel.current;
+    if (!target || !hasMore) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && !loadingRef.current) {
+        void loadPage(page + 1);
+      }
+    }, { rootMargin: "200px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, loadPage, page, loading]);
+
+  function updateFilter(key: string, value: string | null) {
+    const next = new URLSearchParams(searchParams.toString());
+    if (value === null || value === "") {
+      next.delete(key);
+    } else {
+      next.set(key, value);
+    }
+    router.replace(next.size > 0 ? `/?${next.toString()}` : "/");
+  }
+
+  if (meError) {
+    return <p className="text-sm text-red-600">{meError}</p>;
   }
   if (!me) {
     return <p className="text-sm text-slate-500">Loading your stream…</p>;
   }
+
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Your ranked stream is being prepared</h1>
-      <p className="text-sm text-slate-600">
-        Add a few feeds and Lodestar will start ranking articles against your interests.
-      </p>
-      <Link href="/feeds" className="inline-block rounded-md bg-slate-900 px-4 py-2 text-sm text-white">
-        Add feeds
-      </Link>
+    <section className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-semibold">Your stream</h1>
+        <p className="mt-1 text-sm text-slate-600">Ranked against your interests, newest wins on ties.</p>
+      </div>
+
+      <FilterBar
+        minScore={minScore}
+        feedId={feedId}
+        since={since}
+        feeds={feeds}
+        onChange={updateFilter}
+      />
+
+      {error ? (
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}{" "}
+          <button type="button" onClick={() => void loadPage(0)} className="font-medium underline">
+            Retry
+          </button>
+        </div>
+      ) : null}
+
+      {items.length === 0 && !loading ? (
+        <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center">
+          <h2 className="font-semibold">Nothing here yet</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            {feeds.length === 0
+              ? "Add a few feeds, then Lodestar will fetch and rank their articles."
+              : "Ranked items appear after the next scoring pass. Try lowering the minimum relevance."}
+          </p>
+          <Link href="/feeds" className="mt-4 inline-block text-sm font-medium underline">
+            Manage feeds
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {items.map((item) => <ItemCard key={item.articleId} item={item} />)}
+        </div>
+      )}
+
+      {loading ? <p className="text-sm text-slate-500">Loading…</p> : null}
+      <div ref={sentinel} aria-hidden className="h-4" />
+      {!hasMore && items.length > 0 ? (
+        <p className="pb-8 text-center text-xs text-slate-500">You are all caught up.</p>
+      ) : null}
     </section>
   );
 }

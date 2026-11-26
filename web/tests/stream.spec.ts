@@ -1,0 +1,93 @@
+import { expect, test } from "@playwright/test";
+
+const me = {
+  id: "00000000-0000-0000-0000-000000000001",
+  email: "dev@lodestar.local",
+  name: "Dev User",
+  interestProfile: "distributed systems and Java internals",
+  onboarded: true,
+  profileVersion: 2,
+};
+
+const feed = {
+  id: 1,
+  feedUrl: "https://example.com/feed.xml",
+  siteUrl: "https://example.com",
+  title: "Example Feed",
+  description: null,
+  lastPolledAt: null,
+  lastError: null,
+  consecutiveFailures: 0,
+  failing: false,
+};
+
+function item(id: number, title: string, relevance: number) {
+  return {
+    articleId: id,
+    feedId: 1,
+    title,
+    link: `https://example.com/${id}`,
+    source: "Example Feed",
+    publishedAt: new Date().toISOString(),
+    relevance,
+    summary: "A concise two-sentence summary of the article.",
+    reason: "Matches the interest profile.",
+  };
+}
+
+test("renders ranked cards and loads more on scroll", async ({ page }) => {
+  const requested: string[] = [];
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
+  await page.route("**/api/items**", (route) => {
+    const url = new URL(route.request().url());
+    requested.push(url.toString());
+    const pageNumber = url.searchParams.get("page");
+    return route.fulfill({
+      json: pageNumber === "0"
+        ? { items: [item(1, "First article", 91), item(2, "Second article", 70)], page: 0, size: 20, hasMore: true }
+        : { items: [item(3, "Third article", 60)], page: 1, size: 20, hasMore: false },
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
+  await expect(page.getByText("91", { exact: true })).toBeVisible();
+  await expect(page.getByText("A concise two-sentence summary of the article.").first()).toBeVisible();
+
+  await page.mouse.wheel(0, 3000);
+  await expect(page.getByRole("heading", { name: "Third article" })).toBeVisible({ timeout: 5000 });
+  expect(requested.some((url) => url.includes("page=1"))).toBe(true);
+});
+
+test("filters are encoded in the URL", async ({ page }) => {
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
+  await page.route("**/api/items**", (route) => route.fulfill({
+    json: { items: [], page: 0, size: 20, hasMore: false },
+  }));
+
+  await page.goto("/");
+  await page.getByLabel("Minimum relevance").selectOption("80");
+
+  await expect(page).toHaveURL(/minScore=80/);
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
+});
+
+test("settings saves the interest profile", async ({ page }) => {
+  let saved = "";
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/profile", async (route) => {
+    saved = JSON.parse(route.request().postData() ?? "{}").interestProfile;
+    await route.fulfill({ json: { ...me, interestProfile: saved, profileVersion: 3 } });
+  });
+
+  await page.goto("/settings");
+  const textarea = page.getByLabel("Your interests");
+  await expect(textarea).toHaveValue("distributed systems and Java internals");
+  await textarea.fill("database storage engines and developer tooling");
+  await page.getByRole("button", { name: "Save interests" }).click();
+
+  await expect(page.getByText(/Saved\. Your stream will refill/)).toBeVisible();
+  expect(saved).toBe("database storage engines and developer tooling");
+});
