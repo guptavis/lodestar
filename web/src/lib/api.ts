@@ -19,6 +19,16 @@ export type Feed = {
   failing: boolean;
 };
 
+export type DiscoveryCandidate = {
+  title: string;
+  feedUrl: string;
+  siteUrl: string | null;
+  reason: string;
+  valid: boolean;
+  error: string | null;
+  sampleTitles: string[];
+};
+
 export type ScoredItem = {
   articleId: number;
   feedId: number;
