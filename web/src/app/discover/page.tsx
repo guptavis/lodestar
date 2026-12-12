@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Star } from "@/components/Logo";
 import { api, ApiError, type DiscoveryCandidate } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
 
@@ -34,13 +35,15 @@ export default function DiscoverPage() {
   }
 
   if (meError) return <p className="text-sm text-red-600">{meError}</p>;
-  if (!me) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!me) return <p className="text-sm text-stone-500">Loading…</p>;
 
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Discover feeds</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">
+          Discover feeds
+        </h1>
+        <p className="mt-2 text-sm text-stone-600">
           Lodestar proposes feeds for your interests, then checks each one before you subscribe.
         </p>
       </div>
@@ -49,52 +52,70 @@ export default function DiscoverPage() {
         type="button"
         onClick={discover}
         disabled={loading}
-        className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="inline-flex items-center gap-2 rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
       >
-        {loading ? "Finding feeds…" : "Find feeds for me"}
+        {loading ? (
+          <>
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            Finding feeds…
+          </>
+        ) : (
+          "Find feeds for me"
+        )}
       </button>
 
-      {error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       {candidates && candidates.length === 0 ? (
-        <p className="text-sm text-slate-600">No new feeds found. Try again later.</p>
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-white/50 p-10 text-center">
+          <p className="text-sm text-stone-600">No new feeds found. Try again later.</p>
+        </div>
       ) : null}
 
       {candidates && candidates.length > 0 ? (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white px-4">
+        <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-5 shadow-card">
           {candidates.map((candidate) => (
             <li key={candidate.feedUrl} className="flex items-start justify-between gap-4 py-4">
-              <div>
-                <p className="font-medium text-slate-900">{candidate.title}</p>
+              <div className="min-w-0">
+                <p className="truncate font-medium text-stone-900">{candidate.title}</p>
                 <a
                   href={candidate.siteUrl ?? candidate.feedUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs text-slate-500 hover:underline"
+                  className="mt-0.5 block truncate text-xs text-stone-500 transition-colors hover:text-brand-700 hover:underline"
                 >
                   {candidate.feedUrl}
                 </a>
-                <p className="mt-1 text-xs text-slate-600">{candidate.reason}</p>
+                <p className="mt-1 text-xs text-stone-600">{candidate.reason}</p>
                 {candidate.valid ? (
                   candidate.sampleTitles.length > 0 ? (
-                    <ul className="mt-1 list-disc pl-5 text-xs text-slate-500">
+                    <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-stone-500">
                       {candidate.sampleTitles.map((title) => (
                         <li key={title}>{title}</li>
                       ))}
                     </ul>
                   ) : null
                 ) : (
-                  <p className="mt-1 text-xs text-amber-700">{candidate.error}</p>
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-200">
+                    {candidate.error}
+                  </p>
                 )}
               </div>
               {candidate.valid ? (
                 subscribed.has(candidate.feedUrl) ? (
-                  <span className="text-sm text-slate-500">Subscribed</span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200">
+                    <Star className="h-3.5 w-3.5" />
+                    Subscribed
+                  </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => void subscribe(candidate.feedUrl)}
-                    className="text-sm text-slate-900 underline hover:text-slate-600"
+                    className="shrink-0 rounded-lg bg-brand-900 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-800"
                   >
                     Subscribe
                   </button>

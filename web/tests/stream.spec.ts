@@ -69,7 +69,7 @@ test("filters are encoded in the URL", async ({ page }) => {
   }));
 
   await page.goto("/");
-  await page.getByLabel("Minimum relevance").selectOption("80");
+  await page.getByRole("button", { name: "80+" }).click();
 
   await expect(page).toHaveURL(/minScore=80/);
   await expect(page.getByText("Nothing here yet")).toBeVisible();
@@ -126,7 +126,7 @@ test("ignores a stale in-flight response after a filter change", async ({ page }
   await page.mouse.wheel(0, 3000);
   await expect.poll(() => page1Started).toBe(true);
 
-  await page.getByLabel("Minimum relevance").selectOption("80");
+  await page.getByRole("button", { name: "80+" }).click();
   await expect(page.getByText("Nothing here yet")).toBeVisible();
 
   releasePage1();

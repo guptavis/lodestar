@@ -6,6 +6,34 @@
   color-scheme: light;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-stone-50 text-stone-900 antialiased;
+  background-image:
+    radial-gradient(1100px 480px at 12% -8%, rgba(76, 99, 168, 0.07), transparent 60%),
+    radial-gradient(900px 420px at 100% 0%, rgba(217, 168, 65, 0.08), transparent 55%);
+  background-attachment: fixed;
+}
+
+::selection {
+  @apply bg-gold-200 text-stone-900;
+}
+
+@layer base {
+  input,
+  select,
+  textarea {
+    @apply outline-none;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible,
+  a:focus-visible {
+    @apply ring-2 ring-brand-400 ring-offset-2 ring-offset-stone-50;
+  }
 }

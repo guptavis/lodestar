@@ -53,19 +53,21 @@ export default function FeedsPage() {
   }
 
   if (meError) return <p className="text-sm text-red-600">{meError}</p>;
-  if (!me) return <p className="text-sm text-slate-500">Loading feeds…</p>;
+  if (!me) return <p className="text-sm text-stone-500">Loading feeds…</p>;
 
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Feeds</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Feeds</h1>
+        <p className="mt-2 text-sm text-stone-600">
           Add RSS or Atom URLs. Feeds are validated before they are saved.
         </p>
       </div>
 
       <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
-        <label htmlFor="feed-url" className="sr-only">Feed URL</label>
+        <label htmlFor="feed-url" className="sr-only">
+          Feed URL
+        </label>
         <input
           id="feed-url"
           type="url"
@@ -73,23 +75,29 @@ export default function FeedsPage() {
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           placeholder="https://example.com/feed.xml"
-          className="flex-1 rounded-md border border-slate-300 bg-white p-2 text-sm"
+          className="flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 shadow-sm transition-colors hover:border-stone-400"
         />
         <button
           type="submit"
           disabled={busy}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
         >
           {busy ? "Adding…" : "Add feed"}
         </button>
       </form>
 
-      {error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       {feeds.length === 0 ? (
-        <p className="text-sm text-slate-600">No feeds yet. Add your first one above.</p>
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-white/50 p-10 text-center">
+          <p className="text-sm text-stone-600">No feeds yet. Add your first one above.</p>
+        </div>
       ) : (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white px-4">
+        <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-5 shadow-card">
           {feeds.map((feed) => (
             <FeedRow key={feed.id} feed={feed} onDelete={() => void remove(feed.id)} />
           ))}

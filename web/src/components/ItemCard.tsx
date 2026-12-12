@@ -1,4 +1,48 @@
 import type { ScoredItem } from "@/lib/api";
+import { Star } from "@/components/Logo";
+
+function Heart({ filled }: { filled?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+      className="h-4 w-4"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M3.172 5.172a4 4 0 0 1 5.656 0L10 6.343l1.172-1.171a4 4 0 1 1 5.656 5.656L10 17.657l-6.828-6.829a4 4 0 0 1 0-5.656Z"
+      />
+    </svg>
+  );
+}
+
+function EyeOff() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+      className="h-4 w-4"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M3.28 3.28a.75.75 0 0 0-1.06 1.06l14.44 14.44a.75.75 0 1 0 1.06-1.06L3.28 3.28Z"
+      />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M11.07 11.07a2.25 2.25 0 1 1-3.18-3.18M8.1 5.15A8.6 8.6 0 0 1 10 5c3.85 0 7 3 8.5 5a13.6 13.6 0 0 1-2.06 2.54M5.42 7.04C3.9 8.16 2.7 9.61 1.5 10c1.5 2 4.65 5 8.5 5 .62 0 1.22-.08 1.79-.22"
+      />
+    </svg>
+  );
+}
 
 export function ItemCard({
   item,
@@ -15,41 +59,71 @@ export function ItemCard({
   const liked = item.feedback === "like";
 
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">{item.source}</p>
-          <h2 className="mt-1 text-lg font-semibold text-slate-900">
+    <article className="group rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-card transition-shadow hover:shadow-card-hover">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-serif text-base font-semibold leading-snug text-stone-900">
             {item.link ? (
-              <a href={item.link} target="_blank" rel="noreferrer" className="hover:underline">
+              <a
+                href={item.link}
+                target="_blank"
+                rel="noreferrer"
+                className="transition-colors hover:text-brand-700"
+              >
                 {item.title}
               </a>
-            ) : item.title}
+            ) : (
+              item.title
+            )}
           </h2>
-          <p className="mt-1 text-xs text-slate-500">{date}</p>
+          <p className="mt-1 text-xs text-stone-500">
+            <span className="font-medium text-stone-600">{item.source}</span>
+            {" · "}
+            {date}
+          </p>
         </div>
-        <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-          {item.relevance}
-        </span>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <span
+            title="Relevance"
+            className="rounded-full bg-gold-50 px-2 py-0.5 text-xs font-semibold text-gold-600 ring-1 ring-gold-200"
+          >
+            {item.relevance}
+          </span>
+          <button
+            type="button"
+            onClick={() => onFeedback(liked ? "none" : "like")}
+            aria-label={liked ? "Liked" : "Like"}
+            title={liked ? "Liked" : "Like"}
+            className={`rounded-md p-1.5 transition-colors ${
+              liked
+                ? "text-gold-600 hover:bg-gold-50"
+                : "text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+            }`}
+          >
+            <Heart filled={liked} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onFeedback("hide")}
+            aria-label="Hide"
+            title="Hide"
+            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-red-600"
+          >
+            <EyeOff />
+          </button>
+        </div>
       </div>
-      {item.summary ? <p className="mt-3 text-sm leading-6 text-slate-700">{item.summary}</p> : null}
-      {item.reason ? <p className="mt-2 text-sm italic text-slate-500">{item.reason}</p> : null}
-      <div className="mt-3 flex gap-4 text-sm">
-        <button
-          type="button"
-          onClick={() => onFeedback(liked ? "none" : "like")}
-          className={liked ? "font-semibold text-emerald-700" : "text-slate-500 hover:text-slate-900"}
-        >
-          {liked ? "Liked" : "Like"}
-        </button>
-        <button
-          type="button"
-          onClick={() => onFeedback("hide")}
-          className="text-slate-500 hover:text-red-600"
-        >
-          Hide
-        </button>
-      </div>
+
+      {item.summary ? (
+        <p className="mt-2 line-clamp-2 text-sm leading-6 text-stone-700">{item.summary}</p>
+      ) : null}
+      {item.reason ? (
+        <div className="mt-1.5 flex items-start gap-1 text-xs text-stone-500">
+          <Star className="mt-px h-3 w-3 shrink-0 text-gold-500" />
+          <span className="line-clamp-1">{item.reason}</span>
+        </div>
+      ) : null}
     </article>
   );
 }

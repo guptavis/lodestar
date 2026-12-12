@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { FilterBar } from "@/components/FilterBar";
 import { ItemCard } from "@/components/ItemCard";
+import { Star } from "@/components/Logo";
 import { api, ApiError, type Feed, type ScoredItem, type StreamPage } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
 
@@ -17,7 +18,7 @@ function mergeItems(current: ScoredItem[], incoming: ScoredItem[]): ScoredItem[]
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<p className="text-sm text-slate-500">Loading your stream…</p>}>
+    <Suspense fallback={<p className="text-sm text-stone-500">Loading your stream…</p>}>
       <Stream />
     </Suspense>
   );
@@ -137,16 +138,11 @@ function Stream() {
     return <p className="text-sm text-red-600">{meError}</p>;
   }
   if (!me) {
-    return <p className="text-sm text-slate-500">Loading your stream…</p>;
+    return <p className="text-sm text-stone-500">Loading your stream…</p>;
   }
 
   return (
-    <section className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold">Your stream</h1>
-        <p className="mt-1 text-sm text-slate-600">Ranked against your interests, newest wins on ties.</p>
-      </div>
-
+    <section className="space-y-4">
       <FilterBar
         minScore={minScore}
         feedId={feedId}
@@ -156,28 +152,43 @@ function Stream() {
       />
 
       {error ? (
-        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
           {error}{" "}
-          <button type="button" onClick={() => void loadPage(0)} className="font-medium underline">
+          <button
+            type="button"
+            onClick={() => void loadPage(0)}
+            className="font-semibold underline"
+          >
             Retry
           </button>
         </div>
       ) : null}
 
       {items.length === 0 && !loading ? (
-        <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center">
-          <h2 className="font-semibold">Nothing here yet</h2>
-          <p className="mt-2 text-sm text-slate-600">
+        <div className="rounded-2xl border border-dashed border-stone-300 bg-white/50 p-12 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-500">
+            <Star className="h-5 w-5" />
+          </span>
+          <h2 className="mt-4 font-serif text-xl font-semibold text-stone-900">
+            Nothing here yet
+          </h2>
+          <p className="mx-auto mt-2 max-w-sm text-sm text-stone-600">
             {feeds.length === 0
               ? "Add a few feeds, then Lodestar will fetch and rank their articles."
               : "Ranked items appear after the next scoring pass. Try lowering the minimum relevance."}
           </p>
-          <Link href="/feeds" className="mt-4 inline-block text-sm font-medium underline">
+          <Link
+            href="/feeds"
+            className="mt-5 inline-block rounded-lg bg-brand-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-800"
+          >
             Manage feeds
           </Link>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-2">
           {items.map((item) => (
             <ItemCard
               key={item.articleId}
@@ -188,10 +199,15 @@ function Stream() {
         </div>
       )}
 
-      {loading ? <p className="text-sm text-slate-500">Loading…</p> : null}
+      {loading ? (
+        <div className="flex items-center justify-center gap-2 py-4 text-sm text-stone-500">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-stone-300 border-t-brand-500" />
+          Loading…
+        </div>
+      ) : null}
       <div ref={sentinel} aria-hidden className="h-4" />
       {!hasMore && items.length > 0 ? (
-        <p className="pb-8 text-center text-xs text-slate-500">You are all caught up.</p>
+        <p className="pb-8 text-center text-xs text-stone-500">You are all caught up.</p>
       ) : null}
     </section>
   );
