@@ -2,4 +2,5 @@ app:
   auth:
     dev-enabled: true
   ai:
-    fake: true
+    fake-chat: true
+    fake-embedding: true

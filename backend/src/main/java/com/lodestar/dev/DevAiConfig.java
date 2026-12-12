@@ -10,17 +10,18 @@ import org.springframework.context.annotation.Profile;
 
 @Configuration
 @Profile("dev & !test")
-@ConditionalOnProperty(name = "app.ai.fake", havingValue = "true")
 public class DevAiConfig {
 
     @Bean
     @Primary
+    @ConditionalOnProperty(name = "app.ai.fake-embedding", havingValue = "true", matchIfMissing = true)
     EmbeddingClient devEmbeddingClient() {
         return new HashEmbeddingClient();
     }
 
     @Bean
     @Primary
+    @ConditionalOnProperty(name = "app.ai.fake-chat", havingValue = "true", matchIfMissing = true)
     ChatClient devChatClient() {
         return new StubChatClient();
     }

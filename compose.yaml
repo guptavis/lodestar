@@ -28,6 +28,8 @@ services:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-not-configured}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      APP_AI_FAKE_CHAT: ${APP_AI_FAKE_CHAT:-true}
+      APP_AI_FAKE_EMBEDDING: ${APP_AI_FAKE_EMBEDDING:-true}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text-v1.5}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
