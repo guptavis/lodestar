@@ -11,6 +11,7 @@ public record ScoredItem(
         Instant publishedAt,
         int relevance,
         String summary,
-        String reason
+        String reason,
+        String feedback
 ) {
 }

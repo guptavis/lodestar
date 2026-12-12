@@ -75,17 +75,16 @@ public class ScoreRepository {
                 select a.id as article_id, a.feed_id, a.title, a.link,
                     f.title as feed_title,
                     coalesce(a.published_at, a.fetched_at) as published_at,
-                    sc.relevance, sc.summary, sc.reason
+                    sc.relevance, sc.summary, sc.reason,
+                    fb.action as feedback
                 from article_scores sc
                 join articles a on a.id = sc.article_id
                 join feeds f on f.id = a.feed_id
+                left join feedback fb on fb.user_id = :userId and fb.article_id = a.id
                 where sc.user_id = :userId
                   and sc.profile_version = :version
                   and sc.relevance >= :minScore
-                  and not exists (
-                      select 1 from feedback fb
-                      where fb.user_id = :userId and fb.article_id = a.id
-                        and fb.action = 'hide')
+                  and (fb.action is null or fb.action <> 'hide')
                 """);
         if (feedId != null) {
             sql.append(" and a.feed_id = :feedId\n");
@@ -119,7 +118,8 @@ public class ScoreRepository {
                         rs.getTimestamp("published_at").toInstant(),
                         rs.getInt("relevance"),
                         rs.getString("summary"),
-                        rs.getString("reason")))
+                        rs.getString("reason"),
+                        rs.getString("feedback")))
                 .list();
     }
 }

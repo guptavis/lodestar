@@ -83,6 +83,19 @@ class StreamApiTest extends PostgresTestBase {
     }
 
     @Test
+    void returnsTheUsersFeedbackOnEachItem() throws Exception {
+        jdbc.sql("insert into feedback (user_id, article_id, action) values (:u, :a, 'like')")
+                .param("u", user.id()).param("a", top).update();
+
+        mvc.perform(get("/api/items"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].title").value("Top"))
+                .andExpect(jsonPath("$.items[0].feedback").value("like"))
+                .andExpect(jsonPath("$.items[1].feedback").value(
+                        org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void appliesMinScoreFeedAndDateFilters() throws Exception {
         mvc.perform(get("/api/items").param("minScore", "85"))
                 .andExpect(status().isOk())
