@@ -125,4 +125,10 @@ public class UserRepository {
                 .findFirst()
                 .map(com.lodestar.common.VectorUtils::parse);
     }
+
+    public int delete(UUID id) {
+        return jdbc.sql("delete from users where id = :id")
+                .param("id", id)
+                .update();
+    }
 }

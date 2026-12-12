@@ -45,4 +45,8 @@ public class UserService {
         }
         throw new ApiException(HttpStatus.UNAUTHORIZED, "Unsupported authentication principal");
     }
+
+    public void delete(UUID userId) {
+        users.delete(userId);
+    }
 }
