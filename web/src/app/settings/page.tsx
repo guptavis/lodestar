@@ -1,19 +1,35 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { api, ApiError, type Me } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
 
 export default function SettingsPage() {
   const { me, error: meError } = useMe();
+  const router = useRouter();
   const [interests, setInterests] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (me?.interestProfile) setInterests(me.interestProfile);
   }, [me]);
+
+  async function deleteAccount() {
+    setDeleting(true);
+    setError(null);
+    try {
+      await api("/api/me", { method: "DELETE" });
+      router.replace("/login");
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "Could not delete your account");
+      setDeleting(false);
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,6 +84,43 @@ export default function SettingsPage() {
           {saving ? "Saving…" : "Save interests"}
         </button>
       </form>
+
+      <section className="border-t border-slate-200 pt-6">
+        <h2 className="text-lg font-semibold text-red-700">Danger zone</h2>
+        {confirmingDelete ? (
+          <div className="mt-2 space-y-2">
+            <p className="text-sm text-slate-600">
+              This permanently deletes your account, subscriptions, scores, and feedback.
+              Shared articles and feeds remain.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={deleteAccount}
+                disabled={deleting}
+                className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              >
+                {deleting ? "Deleting…" : "Confirm delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(false)}
+                className="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-600"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            className="mt-2 rounded-md border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+          >
+            Delete account
+          </button>
+        )}
+      </section>
     </section>
   );
 }
