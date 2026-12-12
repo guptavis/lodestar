@@ -27,7 +27,7 @@ jobs:
           java-version: "21"
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - run: mvn -B verify
+      - run: mvn -s .mvn/settings.xml -B verify
 
   frontend:
     runs-on: ubuntu-latest
