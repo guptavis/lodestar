@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -80,6 +81,24 @@ class StreamApiTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.items[1].title").value("Second"))
                 .andExpect(jsonPath("$.items[2].title").value("Third"))
                 .andExpect(jsonPath("$.hasMore").value(false));
+    }
+
+    @Test
+    void doesNotLeakAnotherUsersScores() throws Exception {
+        long leaky = article(firstFeed, "Leaky", 1);
+        UUID otherId = UUID.randomUUID();
+        jdbc.sql("insert into users (id, provider, provider_subject) values (:id, 'test', :subject)")
+                .param("id", otherId).param("subject", otherId.toString()).update();
+        jdbc.sql("""
+                        insert into article_scores (user_id, article_id, relevance, summary,
+                            reason, model, profile_version)
+                        values (:userId, :articleId, 100, 'Other. Two.', 'Other', 'deepseek-flash', 1)
+                        """)
+                .param("userId", otherId).param("articleId", leaky).update();
+
+        mvc.perform(get("/api/items"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.title == 'Leaky')]").isEmpty());
     }
 
     @Test
