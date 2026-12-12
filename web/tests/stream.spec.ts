@@ -172,6 +172,24 @@ test("likes and hides items", async ({ page }) => {
   ]);
 });
 
+test("deletes the account", async ({ page }) => {
+  let deleted = false;
+  await page.route("**/api/me", (route) => {
+    if (route.request().method() === "DELETE") {
+      deleted = true;
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: me });
+  });
+
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await page.getByRole("button", { name: "Confirm delete" }).click();
+
+  await expect(page).toHaveURL("/login");
+  expect(deleted).toBe(true);
+});
+
 test("dedupes items repeated across pages", async ({ page }) => {
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));
   await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
