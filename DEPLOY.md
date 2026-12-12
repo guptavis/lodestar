@@ -6,7 +6,7 @@ Single-server deployment with Docker Compose, Caddy for HTTPS, and nightly backu
 
 - Create a Hetzner Cloud server (Ubuntu 24.04). A **CX22** (2 vCPU / 4 GB) is plenty for personal scale.
 - Note the public IPv4 address.
-- Point your domain's A/AAAA record at the server IP (e.g. `lodestar.net` → `<ip>`).
+- Point your domain's A/AAAA record at the server IP (e.g. `lodestar.day` → `<ip>`).
 
 ## 2. Install Docker
 
@@ -35,7 +35,7 @@ Edit `.env` and set the real values:
 ```dotenv
 # production uses Google OAuth — leave SPRING_PROFILES_ACTIVE empty (never "dev")
 SPRING_PROFILES_ACTIVE=
-APP_BASE_URL=https://lodestar.net
+APP_BASE_URL=https://lodestar.day
 DATABASE_PASSWORD=<strong-random-value>
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
@@ -70,7 +70,7 @@ sudo apt-get install -y caddy
 Edit `/etc/caddy/Caddyfile`:
 
 ```caddyfile
-lodestar.net {
+lodestar.day {
     reverse_proxy localhost:3000
 }
 ```
@@ -94,10 +94,10 @@ sudo ufw enable
 
 ## 7. Google OAuth redirect URI
 
-In Google Cloud Console (for `https://lodestar.net`):
+In Google Cloud Console (for `https://lodestar.day`):
 
-- Authorized JavaScript origin: `https://lodestar.net`
-- Authorized redirect URI: `https://lodestar.net/login/oauth2/code/google`
+- Authorized JavaScript origin: `https://lodestar.day`
+- Authorized redirect URI: `https://lodestar.day/login/oauth2/code/google`
 
 ## 8. Embeddings (optional)
 
