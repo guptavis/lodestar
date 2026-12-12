@@ -32,6 +32,7 @@ function item(id: number, title: string, relevance: number) {
     relevance,
     summary: "A concise two-sentence summary of the article.",
     reason: "Matches the interest profile.",
+    feedback: null,
   };
 }
 
@@ -133,6 +134,42 @@ test("ignores a stale in-flight response after a filter change", async ({ page }
   await page.waitForTimeout(500);
   await expect(page.getByRole("heading", { name: "Stale article" })).toHaveCount(0);
   await expect(page.getByText("Nothing here yet")).toBeVisible();
+});
+
+test("likes and hides items", async ({ page }) => {
+  const actions: { id: string; action: string }[] = [];
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
+  await page.route("**/api/items?**", (route) => route.fulfill({
+    json: {
+      items: [item(1, "First article", 91), item(2, "Second article", 70)],
+      page: 0,
+      size: 20,
+      hasMore: false,
+    },
+  }));
+  await page.route("**/api/items/*/feedback", async (route) => {
+    const url = new URL(route.request().url());
+    actions.push({
+      id: url.pathname.split("/").at(-2) ?? "",
+      action: JSON.parse(route.request().postData() ?? "{}").action,
+    });
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Like" }).first().click();
+  await expect(page.getByRole("button", { name: "Liked" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide" }).last().click();
+  await expect(page.getByRole("heading", { name: "Second article" })).toBeHidden();
+
+  expect(actions).toEqual([
+    { id: "1", action: "like" },
+    { id: "2", action: "hide" },
+  ]);
 });
 
 test("dedupes items repeated across pages", async ({ page }) => {
