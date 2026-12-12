@@ -113,6 +113,26 @@ function Stream() {
     router.replace(next.size > 0 ? `/?${next.toString()}` : "/");
   }
 
+  async function feedback(articleId: number, action: "like" | "none" | "hide") {
+    if (action === "hide") {
+      setItems((current) => current.filter((item) => item.articleId !== articleId));
+    } else {
+      setItems((current) => current.map((item) =>
+        item.articleId === articleId
+          ? { ...item, feedback: action === "like" ? "like" : null }
+          : item,
+      ));
+    }
+    try {
+      await api(`/api/items/${articleId}/feedback`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+    } catch {
+      void loadPage(0);
+    }
+  }
+
   if (meError) {
     return <p className="text-sm text-red-600">{meError}</p>;
   }
@@ -158,7 +178,13 @@ function Stream() {
         </div>
       ) : (
         <div className="space-y-4">
-          {items.map((item) => <ItemCard key={item.articleId} item={item} />)}
+          {items.map((item) => (
+            <ItemCard
+              key={item.articleId}
+              item={item}
+              onFeedback={(action) => feedback(item.articleId, action)}
+            />
+          ))}
         </div>
       )}
 

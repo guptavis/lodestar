@@ -1,11 +1,18 @@
 import type { ScoredItem } from "@/lib/api";
 
-export function ItemCard({ item }: { item: ScoredItem }) {
+export function ItemCard({
+  item,
+  onFeedback,
+}: {
+  item: ScoredItem;
+  onFeedback: (action: "like" | "none" | "hide") => void;
+}) {
   const date = new Date(item.publishedAt).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
+  const liked = item.feedback === "like";
 
   return (
     <article className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
@@ -27,6 +34,22 @@ export function ItemCard({ item }: { item: ScoredItem }) {
       </div>
       {item.summary ? <p className="mt-3 text-sm leading-6 text-slate-700">{item.summary}</p> : null}
       {item.reason ? <p className="mt-2 text-sm italic text-slate-500">{item.reason}</p> : null}
+      <div className="mt-3 flex gap-4 text-sm">
+        <button
+          type="button"
+          onClick={() => onFeedback(liked ? "none" : "like")}
+          className={liked ? "font-semibold text-emerald-700" : "text-slate-500 hover:text-slate-900"}
+        >
+          {liked ? "Liked" : "Like"}
+        </button>
+        <button
+          type="button"
+          onClick={() => onFeedback("hide")}
+          className="text-slate-500 hover:text-red-600"
+        >
+          Hide
+        </button>
+      </div>
     </article>
   );
 }

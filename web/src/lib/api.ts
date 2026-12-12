@@ -39,6 +39,7 @@ export type ScoredItem = {
   relevance: number;
   summary: string | null;
   reason: string | null;
+  feedback: "like" | "hide" | null;
 };
 
 export type StreamPage = {
