@@ -54,7 +54,7 @@ app:
   fetch:
     connect-timeout: ${FETCH_CONNECT_TIMEOUT:10s}
     read-timeout: ${FETCH_READ_TIMEOUT:10s}
-    max-bytes: ${FETCH_MAX_BYTES:2097152}
+    max-bytes: ${FETCH_MAX_BYTES:8388608}
     max-redirects: ${FETCH_MAX_REDIRECTS:5}
     allow-private-addresses: ${ALLOW_PRIVATE_ADDRESSES:false}
   deepseek:
