@@ -135,6 +135,24 @@ class RankingServiceTest extends PostgresTestBase {
                 .param("userId", userId).query(Integer.class).single()).isZero();
     }
 
+    @Test
+    void includesInterestTermsInTheRankPrompt() {
+        jdbc.sql("""
+                        insert into user_interests (user_id, term, weight) values
+                        (:userId, 'rust', 2), (:userId, 'crypto', -1)
+                        """)
+                .param("userId", userId).update();
+        chat.enqueue(summaryJson(articleId, "Two. Sentences."), scoreJson(articleId, 80));
+
+        ranking.rankForUser(userId);
+
+        assertThat(chat.prompts().get(1))
+                .contains("Topics the reader likes:")
+                .contains("rust")
+                .contains("Topics the reader dislikes:")
+                .contains("crypto");
+    }
+
     private String scoreJson(long id, int relevance) {
         return """
                 {"scores":[{"article_id":%d,"relevance":%d,

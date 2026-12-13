@@ -39,7 +39,7 @@ public class RankingService {
     private final UserRepository users;
     private final CandidateRepository candidates;
     private final ContentExtractor content;
-    private final FeedbackRepository feedback;
+    private final InterestRepository interests;
     private final ChatClient chat;
     private final RankingResponseParser rankParser;
     private final SummaryResponseParser summaryParser;
@@ -51,7 +51,7 @@ public class RankingService {
             UserRepository users,
             CandidateRepository candidates,
             ContentExtractor content,
-            FeedbackRepository feedback,
+            InterestRepository interests,
             ChatClient chat,
             RankingResponseParser rankParser,
             SummaryResponseParser summaryParser,
@@ -61,7 +61,7 @@ public class RankingService {
         this.users = users;
         this.candidates = candidates;
         this.content = content;
-        this.feedback = feedback;
+        this.interests = interests;
         this.chat = chat;
         this.rankParser = rankParser;
         this.summaryParser = summaryParser;
@@ -97,8 +97,8 @@ public class RankingService {
         Set<Long> allowedIds = candidatesForUser.stream()
                 .map(candidate -> candidate.article().id())
                 .collect(Collectors.toSet());
-        List<String> liked = feedback.recentTitles(userId, "like", 5);
-        List<String> disliked = feedback.recentTitles(userId, "dislike", 5);
+        List<String> liked = interests.topLiked(userId, 20);
+        List<String> disliked = interests.topDisliked(userId, 20);
         String prompt = buildRankPrompt(user, liked, disliked, candidatesForUser, summaries);
 
         RankingParseException last = null;
@@ -179,10 +179,10 @@ public class RankingService {
             Map<Long, String> summaries) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("Interest profile:\n").append(user.interestProfile()).append("\n\n");
-        prompt.append("Recent liked items:\n");
-        appendTitles(prompt, liked);
-        prompt.append("\nRecent disliked items:\n");
-        appendTitles(prompt, disliked);
+        prompt.append("Topics the reader likes:\n");
+        appendTerms(prompt, liked);
+        prompt.append("\nTopics the reader dislikes:\n");
+        appendTerms(prompt, disliked);
         prompt.append("""
 
                 Rank the candidates from 0 to 100 for this reader.
@@ -208,13 +208,13 @@ public class RankingService {
         return prompt.toString();
     }
 
-    private void appendTitles(StringBuilder prompt, List<String> titles) {
-        if (titles.isEmpty()) {
+    private void appendTerms(StringBuilder prompt, List<String> terms) {
+        if (terms.isEmpty()) {
             prompt.append("- none\n");
             return;
         }
-        for (String title : titles) {
-            prompt.append("- ").append(title).append('\n');
+        for (String term : terms) {
+            prompt.append("- ").append(term).append('\n');
         }
     }
 
