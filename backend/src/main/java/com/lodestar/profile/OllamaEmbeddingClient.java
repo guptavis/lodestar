@@ -9,6 +9,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -62,6 +63,8 @@ public class OllamaEmbeddingClient implements EmbeddingClient {
                     .body(Map.of("model", config.model(), "input", texts))
                     .retrieve()
                     .body(EmbeddingResponse.class);
+        } catch (RestClientResponseException ex) {
+            throw new EmbeddingException("Ollama embedding request failed: " + ex.getStatusCode(), ex);
         } catch (RestClientException ex) {
             throw new EmbeddingException("Ollama embedding request failed", ex);
         }
