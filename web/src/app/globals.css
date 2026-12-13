@@ -11,15 +11,11 @@ html {
 }
 
 body {
-  @apply bg-stone-50 text-stone-900 antialiased;
-  background-image:
-    radial-gradient(1100px 480px at 12% -8%, rgba(76, 99, 168, 0.07), transparent 60%),
-    radial-gradient(900px 420px at 100% 0%, rgba(217, 168, 65, 0.08), transparent 55%);
-  background-attachment: fixed;
+  @apply bg-zinc-50 text-zinc-900 antialiased;
 }
 
 ::selection {
-  @apply bg-gold-200 text-stone-900;
+  @apply bg-gold-200 text-zinc-900;
 }
 
 @layer base {
@@ -34,6 +30,6 @@ body {
   textarea:focus-visible,
   button:focus-visible,
   a:focus-visible {
-    @apply ring-2 ring-brand-400 ring-offset-2 ring-offset-stone-50;
+    @apply ring-2 ring-brand-400 ring-offset-2 ring-offset-zinc-50;
   }
 }

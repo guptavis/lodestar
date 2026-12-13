@@ -1,5 +1,4 @@
 import type { ScoredItem } from "@/lib/api";
-import { Star } from "@/components/Logo";
 
 function Heart({ filled }: { filled?: boolean }) {
   return (
@@ -78,29 +77,22 @@ export function ItemCard({
   const liked = item.feedback === "like";
 
   return (
-    <article className="group rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-card transition-shadow hover:shadow-card-hover">
+    <article className="group rounded-lg border border-zinc-200 bg-white px-4 py-3.5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="font-serif text-base font-semibold leading-snug text-stone-900">
-            {item.link ? (
-              <a
-                href={item.link}
-                target="_blank"
-                rel="noreferrer"
-                className="transition-colors hover:text-brand-700"
-              >
-                {item.title}
-              </a>
-            ) : (
-              item.title
-            )}
-          </h2>
-          <p className="mt-1 text-xs text-stone-500">
-            <span className="font-medium text-stone-600">{item.source}</span>
-            {" · "}
-            {date}
-          </p>
-        </div>
+        <h2 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug tracking-tight text-zinc-900">
+          {item.link ? (
+            <a
+              href={item.link}
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-brand-700"
+            >
+              {item.title}
+            </a>
+          ) : (
+            item.title
+          )}
+        </h2>
 
         <div className="flex shrink-0 items-center gap-1">
           <span
@@ -117,7 +109,7 @@ export function ItemCard({
             className={`rounded-md p-1.5 transition-colors ${
               liked
                 ? "text-gold-600 hover:bg-gold-50"
-                : "text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                : "text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
             }`}
           >
             <Heart filled={liked} />
@@ -127,7 +119,7 @@ export function ItemCard({
             onClick={() => onFeedback("dislike")}
             aria-label="Dislike"
             title="Dislike"
-            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-red-600"
+            className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-red-600"
           >
             <ThumbsDown />
           </button>
@@ -136,7 +128,7 @@ export function ItemCard({
             onClick={() => onFeedback("hide")}
             aria-label="Hide"
             title="Hide from list"
-            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700"
+            className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
           >
             <EyeOff />
           </button>
@@ -145,7 +137,7 @@ export function ItemCard({
             onClick={onSummarize}
             aria-label="Summarize"
             title="Summarize"
-            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700"
+            className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
           >
             <svg
               viewBox="0 0 20 20"
@@ -162,14 +154,16 @@ export function ItemCard({
       </div>
 
       {item.summary ? (
-        <p className="mt-2 line-clamp-2 text-sm leading-6 text-stone-700">{item.summary}</p>
+        <p className="mt-2 line-clamp-2 text-[15px] leading-relaxed text-zinc-600">
+          {item.summary}
+        </p>
       ) : null}
-      {item.reason ? (
-        <div className="mt-1.5 flex items-start gap-1 text-xs text-stone-500">
-          <Star className="mt-px h-3 w-3 shrink-0 text-gold-500" />
-          <span className="line-clamp-1">{item.reason}</span>
-        </div>
-      ) : null}
+
+      <p className="mt-2.5 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+        {item.source}
+        <span className="mx-1 text-zinc-300">·</span>
+        {date}
+      </p>
     </article>
   );
 }

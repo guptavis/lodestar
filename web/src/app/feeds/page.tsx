@@ -83,13 +83,13 @@ export default function FeedsPage() {
   }
 
   if (meError) return <p className="text-sm text-red-600">{meError}</p>;
-  if (!me) return <p className="text-sm text-stone-500">Loading feeds…</p>;
+  if (!me) return <p className="text-sm text-zinc-500">Loading feeds…</p>;
 
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Feeds</h1>
-        <p className="mt-2 text-sm text-stone-600">
+        <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">Feeds</h1>
+        <p className="mt-2 text-sm text-zinc-600">
           Add feeds by URL, or let Lodestar discover feeds for your interests.
         </p>
       </div>
@@ -105,22 +105,22 @@ export default function FeedsPage() {
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           placeholder="https://example.com/feed.xml"
-          className="flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 shadow-sm transition-colors hover:border-stone-400"
+          className="flex-1 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 shadow-sm transition-colors hover:border-zinc-400"
         />
         <button
           type="submit"
           disabled={busy}
-          className="rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
+          className="rounded-lg bg-brand-900 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
         >
           {busy ? "Adding…" : "Add feed"}
         </button>
       </form>
 
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-card">
+      <div className="rounded-lg border border-zinc-200 bg-white p-4 ">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-serif text-lg font-semibold text-stone-900">Discover feeds</h2>
-            <p className="text-xs text-stone-600">
+            <h2 className="text-lg font-semibold text-zinc-900">Discover feeds</h2>
+            <p className="text-xs text-zinc-600">
               Lodestar proposes feeds for your interests, then checks each one before you subscribe.
             </p>
           </div>
@@ -128,34 +128,34 @@ export default function FeedsPage() {
             type="button"
             onClick={discover}
             disabled={discovering}
-            className="inline-flex items-center gap-2 rounded-xl border border-brand-300 bg-white px-4 py-2 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-brand-300 bg-white px-4 py-2 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50 disabled:opacity-50"
           >
             {discovering ? "Finding feeds…" : "Find feeds for me"}
           </button>
         </div>
 
         {candidates && candidates.length === 0 ? (
-          <p className="mt-3 text-sm text-stone-600">No new feeds found. Try again later.</p>
+          <p className="mt-3 text-sm text-zinc-600">No new feeds found. Try again later.</p>
         ) : null}
 
         {candidates && candidates.length > 0 ? (
-          <ul className="mt-3 divide-y divide-stone-100">
+          <ul className="mt-3 divide-y divide-zinc-100">
             {candidates.map((candidate) => (
               <li key={candidate.feedUrl} className="flex items-start justify-between gap-4 py-3">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-stone-900">{candidate.title}</p>
+                  <p className="truncate font-medium text-zinc-900">{candidate.title}</p>
                   <a
                     href={candidate.siteUrl ?? candidate.feedUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-0.5 block truncate text-xs text-stone-500 transition-colors hover:text-brand-700 hover:underline"
+                    className="mt-0.5 block truncate text-xs text-zinc-500 transition-colors hover:text-brand-700 hover:underline"
                   >
                     {candidate.feedUrl}
                   </a>
-                  <p className="mt-1 text-xs text-stone-600">{candidate.reason}</p>
+                  <p className="mt-1 text-xs text-zinc-600">{candidate.reason}</p>
                   {candidate.valid ? (
                     candidate.sampleTitles.length > 0 ? (
-                      <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-stone-500">
+                      <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-zinc-500">
                         {candidate.sampleTitles.map((title) => (
                           <li key={title}>{title}</li>
                         ))}
@@ -196,13 +196,13 @@ export default function FeedsPage() {
       ) : null}
 
       {feeds.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-stone-300 bg-white/50 p-10 text-center">
-          <p className="text-sm text-stone-600">No feeds yet. Add or discover one above.</p>
+        <div className="rounded-lg border border-dashed border-zinc-300 bg-white/50 p-10 text-center">
+          <p className="text-sm text-zinc-600">No feeds yet. Add or discover one above.</p>
         </div>
       ) : (
         <div>
-          <h2 className="font-serif text-lg font-semibold text-stone-900">Your feeds</h2>
-          <ul className="mt-2 divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-5 shadow-card">
+          <h2 className="text-lg font-semibold text-zinc-900">Your feeds</h2>
+          <ul className="mt-2 divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white px-5 ">
             {feeds.map((feed) => (
               <FeedRow key={feed.id} feed={feed} onDelete={() => void remove(feed.id)} />
             ))}

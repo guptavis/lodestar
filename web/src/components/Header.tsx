@@ -26,15 +26,15 @@ export function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-stone-200/70 bg-white/85 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-zinc-200/70 bg-white/85 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-screen-2xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
         <Link href="/" className="flex items-center gap-3">
           <BrandMark />
           <span className="flex flex-col leading-none">
-            <span className="font-serif text-2xl font-semibold tracking-tight text-stone-900">
+            <span className="text-2xl font-semibold tracking-tight text-zinc-900">
               Lodestar
             </span>
-            <span className="mt-1 text-xs font-medium text-brand-600">
+            <span className="mt-1 text-xs text-zinc-500">
               Your guiding light
             </span>
           </span>
@@ -50,7 +50,7 @@ export function Header() {
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                   active
                     ? "bg-brand-900 text-white"
-                    : "text-stone-600 hover:bg-stone-200/70 hover:text-stone-900"
+                    : "text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900"
                 }`}
               >
                 {link.label}
@@ -60,7 +60,7 @@ export function Header() {
           <button
             type="button"
             onClick={logout}
-            className="ml-1 rounded-lg px-3 py-1.5 text-sm font-medium text-stone-500 transition-colors hover:bg-stone-200/70 hover:text-stone-900"
+            className="ml-1 rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-500 transition-colors hover:bg-zinc-200/70 hover:text-zinc-900"
           >
             Log out
           </button>

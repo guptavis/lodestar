@@ -21,7 +21,7 @@ function mergeItems(current: ScoredItem[], incoming: ScoredItem[]): ScoredItem[]
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<p className="text-sm text-stone-500">Loading your stream…</p>}>
+    <Suspense fallback={<p className="text-sm text-zinc-500">Loading your stream…</p>}>
       <Stream />
     </Suspense>
   );
@@ -164,7 +164,7 @@ function Stream() {
     return <p className="text-sm text-red-600">{meError}</p>;
   }
   if (!me) {
-    return <p className="text-sm text-stone-500">Loading your stream…</p>;
+    return <p className="text-sm text-zinc-500">Loading your stream…</p>;
   }
 
   return (
@@ -180,7 +180,7 @@ function Stream() {
       {error ? (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           {error}{" "}
           <button
@@ -200,14 +200,14 @@ function Stream() {
           <SkeletonCard />
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-stone-300 bg-white/50 p-12 text-center">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-500">
+        <div className="rounded-lg border border-dashed border-zinc-300 bg-white/50 p-12 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-brand-50 text-brand-500">
             <Star className="h-5 w-5" />
           </span>
-          <h2 className="mt-4 font-serif text-xl font-semibold text-stone-900">
+          <h2 className="mt-4 text-xl font-semibold text-zinc-900">
             Nothing here yet
           </h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-stone-600">
+          <p className="mx-auto mt-2 max-w-sm text-sm text-zinc-600">
             {feeds.length === 0
               ? "Add a few feeds, then Lodestar will fetch and rank their articles."
               : "Ranked items appear after the next scoring pass. Try lowering the minimum relevance."}
@@ -238,7 +238,7 @@ function Stream() {
             type="button"
             onClick={() => void loadPage(page + 1)}
             disabled={loading}
-            className="rounded-xl bg-brand-900 px-6 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
+            className="rounded-lg bg-brand-900 px-6 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
           >
             {loading ? "Loading…" : "Load more"}
           </button>
@@ -246,7 +246,7 @@ function Stream() {
       ) : null}
 
       {!hasMore && items.length > 0 ? (
-        <p className="pb-8 text-center text-xs text-stone-500">You are all caught up.</p>
+        <p className="pb-8 text-center text-xs text-zinc-500">You are all caught up.</p>
       ) : null}
 
       {showTop ? (
@@ -255,7 +255,7 @@ function Stream() {
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Scroll to top"
           title="Back to top"
-          className="fixed bottom-6 right-6 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-brand-900 text-white shadow-card transition-colors hover:bg-brand-800"
+          className="fixed bottom-6 right-6 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-brand-900 text-white transition-colors hover:bg-brand-800"
         >
           <svg
             viewBox="0 0 20 20"

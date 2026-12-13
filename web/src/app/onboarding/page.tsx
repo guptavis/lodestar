@@ -38,15 +38,15 @@ export default function OnboardingPage() {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">
+        <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">
           What do you want to read?
         </h1>
-        <p className="mt-2 text-sm text-stone-600">
+        <p className="mt-2 text-sm text-zinc-600">
           Describe your interests in your own words. Lodestar uses this profile to rank articles.
         </p>
       </div>
-      <form onSubmit={save} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-card">
-        <label htmlFor="interests" className="block text-sm font-semibold text-stone-900">
+      <form onSubmit={save} className="space-y-4 rounded-lg border border-zinc-200 bg-white p-6 ">
+        <label htmlFor="interests" className="block text-sm font-semibold text-zinc-900">
           Your interests
         </label>
         <textarea
@@ -58,13 +58,13 @@ export default function OnboardingPage() {
           value={interests}
           onChange={(event) => setInterests(event.target.value)}
           placeholder="distributed systems, Java and JVM internals, database storage engines, developer tooling"
-          className="w-full rounded-xl border border-stone-300 bg-white p-3 text-sm text-stone-900 shadow-sm transition-colors hover:border-stone-400"
+          className="w-full rounded-lg border border-zinc-300 bg-white p-3 text-sm text-zinc-900 shadow-sm transition-colors hover:border-zinc-400"
         />
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <button
           type="submit"
           disabled={saving}
-          className="rounded-xl bg-brand-900 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
+          className="rounded-lg bg-brand-900 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save interests"}
         </button>

@@ -6,7 +6,6 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "-apple-system", "sans-serif"],
-        serif: ["var(--font-fraunces)", "Georgia", "serif"],
       },
       colors: {
         brand: {
@@ -32,14 +31,6 @@ const config: Config = {
           600: "#a87322",
           700: "#87571d",
         },
-      },
-      boxShadow: {
-        card: "0 1px 2px rgba(23, 25, 40, 0.05), 0 4px 16px rgba(23, 25, 40, 0.06)",
-        "card-hover":
-          "0 2px 4px rgba(23, 25, 40, 0.05), 0 14px 32px rgba(23, 25, 40, 0.12)",
-      },
-      borderRadius: {
-        "2xl": "1rem",
       },
     },
   },
