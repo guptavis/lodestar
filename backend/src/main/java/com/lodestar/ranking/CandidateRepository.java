@@ -24,8 +24,7 @@ public class CandidateRepository {
                   where fb.user_id = :userId and fb.article_id = a.id and fb.action = 'hide')
               and not exists (
                   select 1 from article_scores sc
-                  where sc.user_id = :userId and sc.article_id = a.id
-                    and sc.profile_version = u.profile_version)
+                  where sc.user_id = :userId and sc.article_id = a.id)
             """;
 
     private final JdbcClient jdbc;
@@ -71,8 +70,7 @@ public class CandidateRepository {
                                 and fb.action = 'hide')
                           and not exists (
                               select 1 from article_scores sc
-                              where sc.user_id = s.user_id and sc.article_id = a.id
-                                and sc.profile_version = u.profile_version)
+                              where sc.user_id = s.user_id and sc.article_id = a.id)
                         """)
                 .param("window", windowDays)
                 .query(UUID.class)

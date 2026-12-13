@@ -67,7 +67,7 @@ class CandidateRepositoryTest extends PostgresTestBase {
                 candidates.findCandidates(userId, 20, 7);
 
         assertThat(result).extracting(c -> c.article().id())
-                .containsExactly(near, oldScored, far);
+                .containsExactly(near, far);
         assertThat(result.getFirst().feedTitle()).isEqualTo("Candidate Feed");
         assertThat(result).extracting(c -> c.article().id()).doesNotContain(stale);
     }

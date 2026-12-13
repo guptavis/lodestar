@@ -70,19 +70,21 @@ public class ScoreRepository {
             int offset,
             int limit) {
         StringBuilder sql = new StringBuilder("""
-                select a.id as article_id, a.feed_id, a.title, a.link,
-                    f.title as feed_title,
-                    coalesce(a.published_at, a.fetched_at) as published_at,
-                    sc.relevance, coalesce(a.ai_summary, sc.summary) as summary, sc.reason,
-                    fb.action as feedback
-                from article_scores sc
-                join articles a on a.id = sc.article_id
-                join feeds f on f.id = a.feed_id
-                left join feedback fb on fb.user_id = :userId and fb.article_id = a.id
-                where sc.user_id = :userId
-                  and sc.profile_version = :version
-                  and sc.relevance >= :minScore
-                  and (fb.action is null or fb.action <> 'hide')
+                select * from (
+                    select distinct on (a.id)
+                        a.id as article_id, a.feed_id, a.title, a.link,
+                        f.title as feed_title,
+                        coalesce(a.published_at, a.fetched_at) as published_at,
+                        sc.relevance, coalesce(a.ai_summary, sc.summary) as summary, sc.reason,
+                        fb.action as feedback
+                    from article_scores sc
+                    join articles a on a.id = sc.article_id
+                    join feeds f on f.id = a.feed_id
+                    left join feedback fb on fb.user_id = :userId and fb.article_id = a.id
+                    where sc.user_id = :userId
+                      and sc.profile_version <= :version
+                      and sc.relevance >= :minScore
+                      and (fb.action is null or fb.action <> 'hide')
                 """);
         if (feedId != null) {
             sql.append(" and a.feed_id = :feedId\n");
@@ -91,8 +93,9 @@ public class ScoreRepository {
             sql.append(" and coalesce(a.published_at, a.fetched_at) >= :since\n");
         }
         sql.append("""
-                order by sc.relevance desc,
-                    coalesce(a.published_at, a.fetched_at) desc, a.id desc
+                    order by a.id, sc.profile_version desc
+                ) t
+                order by t.relevance desc, t.published_at desc, t.article_id desc
                 limit :limit offset :offset
                 """);
         JdbcClient.StatementSpec statement = jdbc.sql(sql.toString())

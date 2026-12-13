@@ -71,15 +71,17 @@ class StreamApiTest extends PostgresTestBase {
     }
 
     @Test
-    void returnsCurrentVersionScoresAboveThresholdInRelevanceOrder() throws Exception {
+    void showsScoresFromPreviousProfileVersions() throws Exception {
         mvc.perform(get("/api/items"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(3))
-                .andExpect(jsonPath("$.items[0].title").value("Top"))
-                .andExpect(jsonPath("$.items[0].relevance").value(90))
-                .andExpect(jsonPath("$.items[0].source").value("Feed https://stream.example/one"))
-                .andExpect(jsonPath("$.items[1].title").value("Second"))
-                .andExpect(jsonPath("$.items[2].title").value("Third"))
+                .andExpect(jsonPath("$.items.length()").value(4))
+                .andExpect(jsonPath("$.items[0].title").value("Old version"))
+                .andExpect(jsonPath("$.items[0].relevance").value(95))
+                .andExpect(jsonPath("$.items[1].title").value("Top"))
+                .andExpect(jsonPath("$.items[1].relevance").value(90))
+                .andExpect(jsonPath("$.items[1].source").value("Feed https://stream.example/one"))
+                .andExpect(jsonPath("$.items[2].title").value("Second"))
+                .andExpect(jsonPath("$.items[3].title").value("Third"))
                 .andExpect(jsonPath("$.hasMore").value(false));
     }
 
@@ -108,9 +110,9 @@ class StreamApiTest extends PostgresTestBase {
 
         mvc.perform(get("/api/items"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].title").value("Top"))
-                .andExpect(jsonPath("$.items[0].feedback").value("like"))
-                .andExpect(jsonPath("$.items[1].feedback").value(
+                .andExpect(jsonPath("$.items[1].title").value("Top"))
+                .andExpect(jsonPath("$.items[1].feedback").value("like"))
+                .andExpect(jsonPath("$.items[0].feedback").value(
                         org.hamcrest.Matchers.nullValue()));
     }
 
@@ -118,11 +120,11 @@ class StreamApiTest extends PostgresTestBase {
     void appliesMinScoreFeedAndDateFilters() throws Exception {
         mvc.perform(get("/api/items").param("minScore", "85"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(2));
+                .andExpect(jsonPath("$.items.length()").value(3));
         mvc.perform(get("/api/items").param("feedId", Long.toString(firstFeed)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.items[0].title").value("Top"));
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].title").value("Old version"));
         mvc.perform(get("/api/items")
                         .param("since", Instant.now().minus(150, ChronoUnit.MINUTES).toString()))
                 .andExpect(status().isOk())
@@ -132,10 +134,10 @@ class StreamApiTest extends PostgresTestBase {
     @Test
     void paginates() throws Exception {
         mvc.perform(get("/api/items").param("page", "0").param("size", "1"))
-                .andExpect(jsonPath("$.items[0].title").value("Top"))
+                .andExpect(jsonPath("$.items[0].title").value("Old version"))
                 .andExpect(jsonPath("$.hasMore").value(true));
         mvc.perform(get("/api/items").param("page", "1").param("size", "1"))
-                .andExpect(jsonPath("$.items[0].title").value("Second"))
+                .andExpect(jsonPath("$.items[0].title").value("Top"))
                 .andExpect(jsonPath("$.hasMore").value(true));
     }
 
