@@ -25,15 +25,15 @@ public class TasteService {
             return;
         }
         List<float[]> liked = articles.findEmbeddingsForFeedback(userId, "like");
-        List<float[]> hidden = articles.findEmbeddingsForFeedback(userId, "hide");
+        List<float[]> disliked = articles.findEmbeddingsForFeedback(userId, "dislike");
         float[] taste;
-        if (liked.isEmpty() && hidden.isEmpty()) {
+        if (liked.isEmpty() && disliked.isEmpty()) {
             taste = VectorUtils.normalize(profile);
         } else {
             float[] zero = new float[profile.length];
             float[] likedMean = liked.isEmpty() ? zero : VectorUtils.mean(liked);
-            float[] hiddenMean = hidden.isEmpty() ? zero : VectorUtils.mean(hidden);
-            float[] affinity = VectorUtils.subtract(likedMean, hiddenMean);
+            float[] dislikedMean = disliked.isEmpty() ? zero : VectorUtils.mean(disliked);
+            float[] affinity = VectorUtils.subtract(likedMean, dislikedMean);
             taste = VectorUtils.blend(
                     VectorUtils.normalize(profile), 0.7,
                     VectorUtils.normalize(affinity), 0.3);

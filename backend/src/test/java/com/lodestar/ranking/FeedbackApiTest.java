@@ -94,6 +94,18 @@ class FeedbackApiTest extends PostgresTestBase {
     }
 
     @Test
+    void dislikesAnArticle() throws Exception {
+        mvc.perform(post("/api/items/" + articleId + "/feedback")
+                        .with(csrf())
+                        .with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"dislike\"}"))
+                .andExpect(status().isNoContent());
+
+        assertThat(feedbackAction()).isEqualTo("dislike");
+    }
+
+    @Test
     void noneRemovesExistingFeedback() throws Exception {
         jdbc.sql("insert into feedback (user_id, article_id, action) values (:u, :a, 'like')")
                 .param("u", user.id()).param("a", articleId).update();
@@ -116,7 +128,7 @@ class FeedbackApiTest extends PostgresTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"action\":\"meh\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("action must be one of like, hide, none"));
+                .andExpect(jsonPath("$.detail").value("action must be one of like, dislike, hide, none"));
     }
 
     @Test

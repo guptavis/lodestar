@@ -136,13 +136,13 @@ test("ignores a stale in-flight response after a filter change", async ({ page }
   await expect(page.getByText("Nothing here yet")).toBeVisible();
 });
 
-test("likes and hides items", async ({ page }) => {
+test("likes, dislikes, and hides items", async ({ page }) => {
   const actions: { id: string; action: string }[] = [];
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));
   await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
   await page.route("**/api/items?**", (route) => route.fulfill({
     json: {
-      items: [item(1, "First article", 91), item(2, "Second article", 70)],
+      items: [item(1, "First article", 91), item(2, "Second article", 70), item(3, "Third article", 55)],
       page: 0,
       size: 20,
       hasMore: false,
@@ -163,12 +163,16 @@ test("likes and hides items", async ({ page }) => {
   await page.getByRole("button", { name: "Like" }).first().click();
   await expect(page.getByRole("button", { name: "Liked" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Hide" }).last().click();
+  await page.getByRole("button", { name: "Dislike" }).nth(1).click();
   await expect(page.getByRole("heading", { name: "Second article" })).toBeHidden();
+
+  await page.getByRole("button", { name: "Hide" }).last().click();
+  await expect(page.getByRole("heading", { name: "Third article" })).toBeHidden();
 
   expect(actions).toEqual([
     { id: "1", action: "like" },
-    { id: "2", action: "hide" },
+    { id: "2", action: "dislike" },
+    { id: "3", action: "hide" },
   ]);
 });
 

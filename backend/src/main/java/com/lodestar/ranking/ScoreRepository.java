@@ -84,7 +84,7 @@ public class ScoreRepository {
                     where sc.user_id = :userId
                       and sc.profile_version <= :version
                       and sc.relevance >= :minScore
-                      and (fb.action is null or fb.action <> 'hide')
+                      and (fb.action is null or fb.action not in ('hide', 'dislike'))
                 """);
         if (feedId != null) {
             sql.append(" and a.feed_id = :feedId\n");

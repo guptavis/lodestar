@@ -17,7 +17,7 @@ import java.util.UUID;
 public class FeedbackService {
 
     private static final int FEEDBACK_PER_MINUTE = 60;
-    private static final Set<String> ACTIONS = Set.of("like", "hide", "none");
+    private static final Set<String> ACTIONS = Set.of("like", "dislike", "hide", "none");
 
     private final FeedbackRepository feedback;
     private final InMemoryRateLimiter rateLimiter;
@@ -38,7 +38,7 @@ public class FeedbackService {
     public void apply(UUID userId, long articleId, String action) {
         if (action == null || !ACTIONS.contains(action)) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "action must be one of like, hide, none");
+                    "action must be one of like, dislike, hide, none");
         }
         rateLimiter.check("feedback:" + userId, FEEDBACK_PER_MINUTE, Duration.ofMinutes(1));
         if (!feedback.isInUserStream(userId, articleId)) {

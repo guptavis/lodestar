@@ -140,8 +140,8 @@ function Stream() {
     }
   }
 
-  async function feedback(articleId: number, action: "like" | "none" | "hide") {
-    if (action === "hide") {
+  async function feedback(articleId: number, action: "like" | "none" | "hide" | "dislike") {
+    if (action === "hide" || action === "dislike") {
       setItems((current) => current.filter((item) => item.articleId !== articleId));
     } else {
       setItems((current) => current.map((item) =>

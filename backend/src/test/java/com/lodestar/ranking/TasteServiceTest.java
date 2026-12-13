@@ -52,21 +52,21 @@ class TasteServiceTest extends PostgresTestBase {
     }
 
     @Test
-    void blendsLikesAndHidesIntoTheTasteVector() {
+    void blendsLikesAndDislikesIntoTheTasteVector() {
         long feedId = jdbc.sql("""
                         insert into feeds (feed_url, title) values ('https://taste.example/feed', 'Taste')
                         returning id
                         """)
                 .query(Long.class).single();
         long liked = article(feedId, "liked", vector(0));
-        long hidden = article(feedId, "hidden", vector(1));
+        long disliked = article(feedId, "disliked", vector(1));
         jdbc.sql("""
                         insert into feedback (user_id, article_id, action)
-                        values (:userId, :liked, 'like'), (:userId, :hidden, 'hide')
+                        values (:userId, :liked, 'like'), (:userId, :disliked, 'dislike')
                         """)
                 .param("userId", userId)
                 .param("liked", liked)
-                .param("hidden", hidden)
+                .param("disliked", disliked)
                 .update();
 
         tastes.recompute(userId);

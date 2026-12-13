@@ -98,8 +98,8 @@ public class RankingService {
                 .map(candidate -> candidate.article().id())
                 .collect(Collectors.toSet());
         List<String> liked = feedback.recentTitles(userId, "like", 5);
-        List<String> hidden = feedback.recentTitles(userId, "hide", 5);
-        String prompt = buildRankPrompt(user, liked, hidden, candidatesForUser, summaries);
+        List<String> disliked = feedback.recentTitles(userId, "dislike", 5);
+        String prompt = buildRankPrompt(user, liked, disliked, candidatesForUser, summaries);
 
         RankingParseException last = null;
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -174,15 +174,15 @@ public class RankingService {
     private String buildRankPrompt(
             User user,
             List<String> liked,
-            List<String> hidden,
+            List<String> disliked,
             List<CandidateRepository.Candidate> candidates,
             Map<Long, String> summaries) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("Interest profile:\n").append(user.interestProfile()).append("\n\n");
         prompt.append("Recent liked items:\n");
         appendTitles(prompt, liked);
-        prompt.append("\nRecent hidden items:\n");
-        appendTitles(prompt, hidden);
+        prompt.append("\nRecent disliked items:\n");
+        appendTitles(prompt, disliked);
         prompt.append("""
 
                 Rank the candidates from 0 to 100 for this reader.

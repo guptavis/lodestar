@@ -44,13 +44,31 @@ function EyeOff() {
   );
 }
 
+function ThumbsDown() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="h-4 w-4"
+    >
+      <path d="M17 14V2" />
+      <path d="M9 18.1 10 12H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 0H17a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-1 4.1Z" />
+    </svg>
+  );
+}
+
 export function ItemCard({
   item,
   onFeedback,
   onSummarize,
 }: {
   item: ScoredItem;
-  onFeedback: (action: "like" | "none" | "hide") => void;
+  onFeedback: (action: "like" | "none" | "hide" | "dislike") => void;
   onSummarize: () => void;
 }) {
   const date = new Date(item.publishedAt).toLocaleDateString(undefined, {
@@ -107,10 +125,19 @@ export function ItemCard({
           </button>
           <button
             type="button"
+            onClick={() => onFeedback("dislike")}
+            aria-label="Dislike"
+            title="Dislike"
+            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-red-600"
+          >
+            <ThumbsDown />
+          </button>
+          <button
+            type="button"
             onClick={() => onFeedback("hide")}
             aria-label="Hide"
-            title="Hide"
-            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-red-600"
+            title="Hide from list"
+            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700"
           >
             <EyeOff />
           </button>

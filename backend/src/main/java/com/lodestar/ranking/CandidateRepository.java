@@ -21,7 +21,8 @@ public class CandidateRepository {
               and a.embedding is not null
               and not exists (
                   select 1 from feedback fb
-                  where fb.user_id = :userId and fb.article_id = a.id and fb.action = 'hide')
+                  where fb.user_id = :userId and fb.article_id = a.id
+                    and fb.action in ('hide', 'dislike'))
               and not exists (
                   select 1 from article_scores sc
                   where sc.user_id = :userId and sc.article_id = a.id)
@@ -67,7 +68,7 @@ public class CandidateRepository {
                           and not exists (
                               select 1 from feedback fb
                               where fb.user_id = s.user_id and fb.article_id = a.id
-                                and fb.action = 'hide')
+                                and fb.action in ('hide', 'dislike'))
                           and not exists (
                               select 1 from article_scores sc
                               where sc.user_id = s.user_id and sc.article_id = a.id)
