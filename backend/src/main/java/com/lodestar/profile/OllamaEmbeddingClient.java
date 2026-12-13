@@ -3,6 +3,7 @@ package com.lodestar.profile;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.lodestar.config.AppProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 @Component
+@ConditionalOnProperty(name = "app.embedding.provider", havingValue = "ollama", matchIfMissing = true)
 public class OllamaEmbeddingClient implements EmbeddingClient {
 
     private static final int DIMENSIONS = 768;

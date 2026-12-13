@@ -131,6 +131,9 @@ class OllamaEmbeddingClientTest {
                 new AppProperties.Fetch(
                         Duration.ofSeconds(10), Duration.ofSeconds(10), 2_097_152, 5, true),
                 new AppProperties.DeepSeek("http://localhost:9", "key", "deepseek-flash"),
-                new AppProperties.Ollama(ollamaUrl, "nomic-embed-text"));
+                new AppProperties.Ollama(ollamaUrl, "nomic-embed-text"),
+                new AppProperties.Embedding("ollama",
+                        new AppProperties.Embedding.OpenAi(
+                                "https://api.jina.ai/v1", "test-key", "jina-embeddings-v2-base-en")));
     }
 }

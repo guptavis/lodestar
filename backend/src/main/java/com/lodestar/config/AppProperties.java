@@ -16,7 +16,8 @@ public record AppProperties(
         int dailyScoreLimit,
         Fetch fetch,
         DeepSeek deepseek,
-        Ollama ollama
+        Ollama ollama,
+        Embedding embedding
 ) {
     public record Fetch(
             Duration connectTimeout,
@@ -29,4 +30,8 @@ public record AppProperties(
     public record DeepSeek(String baseUrl, String apiKey, String model) {}
 
     public record Ollama(String baseUrl, String model) {}
+
+    public record Embedding(String provider, OpenAi openai) {
+        public record OpenAi(String baseUrl, String apiKey, String model) {}
+    }
 }

@@ -68,6 +68,12 @@ app:
   ollama:
     base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
     model: ${EMBEDDING_MODEL:nomic-embed-text}
+  embedding:
+    provider: ${EMBEDDING_PROVIDER:ollama}
+    openai:
+      base-url: ${EMBEDDING_API_BASE_URL:https://api.jina.ai/v1}
+      api-key: ${EMBEDDING_API_KEY:}
+      model: ${EMBEDDING_API_MODEL:jina-embeddings-v2-base-en}
   jobs:
     worker-enabled: ${JOB_WORKER_ENABLED:true}
 logging:
