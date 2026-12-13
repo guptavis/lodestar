@@ -22,7 +22,7 @@ export function SummaryDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Summary"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-white shadow-2xl"
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[620px] flex-col bg-white shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-5 py-4">
           <div className="min-w-0">
