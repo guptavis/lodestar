@@ -78,7 +78,7 @@ class FeedbackApiTest extends PostgresTestBase {
                 .andExpect(status().isNoContent());
 
         assertThat(feedbackAction()).isEqualTo("like");
-        assertThat(jobTypes()).contains("recompute_taste", "score_user_articles");
+        assertThat(jobTypes()).contains("extract_interest_terms", "recompute_taste", "score_user_articles");
     }
 
     @Test
@@ -91,6 +91,7 @@ class FeedbackApiTest extends PostgresTestBase {
                 .andExpect(status().isNoContent());
 
         assertThat(feedbackAction()).isEqualTo("hide");
+        assertThat(jobTypes()).doesNotContain("extract_interest_terms");
     }
 
     @Test
@@ -103,6 +104,7 @@ class FeedbackApiTest extends PostgresTestBase {
                 .andExpect(status().isNoContent());
 
         assertThat(feedbackAction()).isEqualTo("dislike");
+        assertThat(jobTypes()).contains("extract_interest_terms");
     }
 
     @Test

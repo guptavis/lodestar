@@ -48,9 +48,30 @@ public class FeedbackService {
             feedback.remove(userId, articleId);
         } else {
             feedback.upsert(userId, articleId, action);
+            if ("like".equals(action) || "dislike".equals(action)) {
+                enqueueInterestExtraction(userId, articleId, action);
+            }
         }
         enqueueIfAbsent("recompute_taste", userId);
         enqueueIfAbsent("score_user_articles", userId);
+    }
+
+    private void enqueueInterestExtraction(UUID userId, long articleId, String action) {
+        String value = payload(userId, articleId, action);
+        if (!jobs.existsActive("extract_interest_terms", value)) {
+            jobs.enqueue("extract_interest_terms", value);
+        }
+    }
+
+    private String payload(UUID userId, long articleId, String action) {
+        try {
+            return objectMapper.writeValueAsString(Map.of(
+                    "userId", userId.toString(),
+                    "articleId", articleId,
+                    "action", action));
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Could not serialize job payload", ex);
+        }
     }
 
     private void enqueueIfAbsent(String type, UUID userId) {
