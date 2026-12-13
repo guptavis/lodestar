@@ -7,8 +7,8 @@ export function Star({ className }: { className?: string }) {
 }
 
 export function BrandMark({ size = "md" }: { size?: "md" | "lg" }) {
-  const box = size === "lg" ? "h-14 w-14 rounded-2xl" : "h-9 w-9 rounded-xl";
-  const star = size === "lg" ? "h-6 w-6" : "h-4 w-4";
+  const box = size === "lg" ? "h-14 w-14 rounded-2xl" : "h-10 w-10 rounded-xl";
+  const star = size === "lg" ? "h-6 w-6" : "h-5 w-5";
   return (
     <span
       className={`flex shrink-0 items-center justify-center bg-brand-900 text-gold-400 shadow-sm ${box}`}
