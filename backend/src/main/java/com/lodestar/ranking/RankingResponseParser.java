@@ -38,15 +38,13 @@ public class RankingResponseParser {
             long id = node.path("article_id").asLong(0);
             int relevance = node.path("relevance").asInt(-1);
             String reason = node.path("reason").asText("").trim();
-            String summary = node.path("summary").asText("").trim();
-            if (id <= 0 || relevance < 0 || relevance > 100
-                    || reason.isBlank() || summary.isBlank()) {
+            if (id <= 0 || relevance < 0 || relevance > 100 || reason.isBlank()) {
                 throw new RankingParseException("Model output has an invalid score entry");
             }
             if (!allowedIds.contains(id) || !seen.add(id)) {
                 continue;
             }
-            results.add(new ScoreResult(id, relevance, truncate(reason, 500), truncate(summary, 1200)));
+            results.add(new ScoreResult(id, relevance, truncate(reason, 500)));
         }
         if (results.isEmpty()) {
             throw new RankingParseException("Model output contained no usable scores");

@@ -27,13 +27,12 @@ public class ScoreRepository {
             Instant scoredAt) {
         for (ScoreResult score : scores) {
             jdbc.sql("""
-                            insert into article_scores (user_id, article_id, relevance, summary,
+                            insert into article_scores (user_id, article_id, relevance,
                                 reason, model, profile_version, scored_at)
-                            values (:userId, :articleId, :relevance, :summary, :reason,
+                            values (:userId, :articleId, :relevance, :reason,
                                 :model, :version, :scoredAt)
                             on conflict (user_id, article_id) do update set
                                 relevance = excluded.relevance,
-                                summary = excluded.summary,
                                 reason = excluded.reason,
                                 model = excluded.model,
                                 profile_version = excluded.profile_version,
@@ -42,7 +41,6 @@ public class ScoreRepository {
                     .param("userId", userId)
                     .param("articleId", score.articleId())
                     .param("relevance", score.relevance())
-                    .param("summary", score.summary())
                     .param("reason", score.reason())
                     .param("model", model)
                     .param("version", profileVersion)
@@ -75,7 +73,7 @@ public class ScoreRepository {
                 select a.id as article_id, a.feed_id, a.title, a.link,
                     f.title as feed_title,
                     coalesce(a.published_at, a.fetched_at) as published_at,
-                    sc.relevance, sc.summary, sc.reason,
+                    sc.relevance, coalesce(a.ai_summary, sc.summary) as summary, sc.reason,
                     fb.action as feedback
                 from article_scores sc
                 join articles a on a.id = sc.article_id

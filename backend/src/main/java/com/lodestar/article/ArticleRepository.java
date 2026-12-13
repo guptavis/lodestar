@@ -32,7 +32,8 @@ public class ArticleRepository {
             VectorUtils.parse(rs.getString("embedding")),
             rs.getString("embedding_model"),
             rs.getTimestamp("embedded_at") == null
-                    ? null : rs.getTimestamp("embedded_at").toInstant());
+                    ? null : rs.getTimestamp("embedded_at").toInstant(),
+            rs.getString("ai_summary"));
 
     private final JdbcClient jdbc;
 
@@ -151,6 +152,13 @@ public class ArticleRepository {
                 .map(VectorUtils::parse)
                 .filter(java.util.Objects::nonNull)
                 .toList();
+    }
+
+    public void updateAiSummary(long id, String summary) {
+        jdbc.sql("update articles set ai_summary = :summary where id = :id")
+                .param("summary", summary)
+                .param("id", id)
+                .update();
     }
 
     public void updateFullContent(long id, String fullContent, Instant fetchedAt) {

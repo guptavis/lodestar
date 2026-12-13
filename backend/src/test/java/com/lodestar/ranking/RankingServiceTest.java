@@ -75,8 +75,11 @@ class RankingServiceTest extends PostgresTestBase {
     }
 
     @Test
-    void scoresCandidatesAndStoresThePromptContext() {
-        chat.enqueue(scoreJson(articleId, 88));
+    void summarizesThenScoresAndPersistsTheSummaryOnTheArticle() {
+        chat.enqueue(
+                summaryJson(articleId,
+                        "The article explains storage engines. It compares B-trees and LSM trees."),
+                scoreJson(articleId, 88));
 
         int scored = ranking.rankForUser(userId);
 
@@ -90,24 +93,41 @@ class RankingServiceTest extends PostgresTestBase {
         String model = jdbc.sql("select model from article_scores where user_id = :userId")
                 .param("userId", userId).query(String.class).single();
         assertThat(model).isEqualTo("deepseek-flash");
-        assertThat(chat.prompts()).hasSize(1);
-        assertThat(chat.prompts().getFirst())
-                .contains("distributed systems and database internals")
+        assertThat(jdbc.sql("select ai_summary from articles where id = :id")
+                .param("id", articleId).query(String.class).single())
+                .isEqualTo("The article explains storage engines. It compares B-trees and LSM trees.");
+        assertThat(chat.prompts()).hasSize(2);
+        assertThat(chat.prompts().get(0))
                 .contains("Storage engines explained")
                 .contains("B-trees and LSM trees");
+        assertThat(chat.prompts().get(1))
+                .contains("distributed systems and database internals")
+                .contains("Storage engines explained")
+                .contains("The article explains storage engines");
     }
 
     @Test
-    void retriesOnceOnInvalidModelOutput() {
-        chat.enqueue("not json", scoreJson(articleId, 75));
+    void reusesAnExistingSummaryAndSkipsSummarization() {
+        jdbc.sql("update articles set ai_summary = 'Already summarized. Two sentences.' where id = :id")
+                .param("id", articleId).update();
+        chat.enqueue(scoreJson(articleId, 75));
 
         assertThat(ranking.rankForUser(userId)).isEqualTo(1);
-        assertThat(chat.prompts()).hasSize(2);
+        assertThat(chat.prompts()).hasSize(1);
+        assertThat(chat.prompts().getFirst()).contains("Already summarized. Two sentences.");
     }
 
     @Test
-    void leavesCandidatesUnscoredAfterTwoInvalidResponses() {
-        chat.enqueue("not json", "still not json");
+    void retriesOnceOnInvalidRankOutput() {
+        chat.enqueue(summaryJson(articleId, "Two. Sentences."), "not json", scoreJson(articleId, 75));
+
+        assertThat(ranking.rankForUser(userId)).isEqualTo(1);
+        assertThat(chat.prompts()).hasSize(3);
+    }
+
+    @Test
+    void leavesCandidatesUnscoredAfterTwoInvalidRankResponses() {
+        chat.enqueue(summaryJson(articleId, "Two. Sentences."), "not json", "still not json");
 
         assertThatThrownBy(() -> ranking.rankForUser(userId))
                 .isInstanceOf(RankingParseException.class);
@@ -118,9 +138,14 @@ class RankingServiceTest extends PostgresTestBase {
     private String scoreJson(long id, int relevance) {
         return """
                 {"scores":[{"article_id":%d,"relevance":%d,
-                  "reason":"Matches the interest profile",
-                  "summary":"The article explains storage engines. It compares B-trees and LSM trees."}]}
+                  "reason":"Matches the interest profile"}]}
                 """.formatted(id, relevance);
+    }
+
+    private String summaryJson(long id, String summary) {
+        return """
+                {"summaries":[{"article_id":%d,"summary":"%s"}]}
+                """.formatted(id, summary);
     }
 
     private float[] vector(int oneAt) {
