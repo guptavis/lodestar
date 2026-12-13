@@ -204,9 +204,9 @@ test("summarizes an article in a drawer", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Summarize" }).click();
 
-  await expect(page.getByText("Key ideas")).toBeVisible();
+  await expect(page.getByText("Summary", { exact: true })).toBeVisible();
   await expect(page.getByText("insight one")).toBeVisible();
 
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByText("Key ideas")).toBeHidden();
+  await expect(page.getByText("Summary", { exact: true })).toBeHidden();
 });

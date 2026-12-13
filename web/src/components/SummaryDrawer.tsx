@@ -27,7 +27,7 @@ export function SummaryDrawer({
         <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-5 py-4">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-gold-600">
-              Key ideas
+              Summary
             </p>
             <h2 className="mt-0.5 font-serif text-lg font-semibold leading-snug text-stone-900">
               {title ?? "Summary"}
