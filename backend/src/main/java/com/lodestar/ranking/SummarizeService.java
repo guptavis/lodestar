@@ -84,6 +84,10 @@ public class SummarizeService {
                 Structure it naturally (for example, a short overview followed by the key points).
                 Capture the substance, not the sequence — do not write a paragraph-by-paragraph recap.
 
+                Start the summary with a single bold "TL;DR" line: write **TL;DR:** followed by one
+                punchy sentence that captures the article's main point or most important takeaway.
+                Then continue with the detailed summary below it.
+
                 Format the summary in Markdown so it is easy to scan and read:
                 - Use **bold** for key terms, names, numbers, and the main takeaway.
                 - Use *italics* for emphasis or nuance where it helps.
