@@ -19,7 +19,7 @@ public class OllamaEmbeddingClient implements EmbeddingClient {
 
     private static final int DIMENSIONS = 768;
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-    private static final Duration READ_TIMEOUT = Duration.ofSeconds(60);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(300);
 
     private final RestClient http;
     private final AppProperties.Ollama config;
