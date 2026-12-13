@@ -33,7 +33,8 @@ public class ArticleRepository {
             rs.getString("embedding_model"),
             rs.getTimestamp("embedded_at") == null
                     ? null : rs.getTimestamp("embedded_at").toInstant(),
-            rs.getString("ai_summary"));
+            rs.getString("ai_summary"),
+            rs.getString("detailed_summary"));
 
     private final JdbcClient jdbc;
 
@@ -159,6 +160,26 @@ public class ArticleRepository {
                 .param("summary", summary)
                 .param("id", id)
                 .update();
+    }
+
+    public void updateDetailedSummary(long id, String summary) {
+        jdbc.sql("update articles set detailed_summary = :summary where id = :id")
+                .param("summary", summary)
+                .param("id", id)
+                .update();
+    }
+
+    public boolean isSubscribed(UUID userId, long articleId) {
+        Integer count = jdbc.sql("""
+                        select count(*) from articles a
+                        join subscriptions s on s.feed_id = a.feed_id and s.user_id = :userId
+                        where a.id = :articleId
+                        """)
+                .param("userId", userId)
+                .param("articleId", articleId)
+                .query(Integer.class)
+                .single();
+        return count != null && count > 0;
     }
 
     public void updateFullContent(long id, String fullContent, Instant fetchedAt) {

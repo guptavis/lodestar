@@ -162,7 +162,7 @@ class EmbeddingJobTest extends PostgresTestBase {
     void omitsNullTitleFromEmbeddingText() {
         Article article = new Article(
                 1L, 2L, "guid", null, "https://example.com", "summary",
-                null, null, null, null, Instant.now(), null, null, null, null);
+                null, null, null, null, Instant.now(), null, null, null, null, null);
 
         assertThat(service.embeddingText(article))
                 .isEqualTo("\n\nsummary")

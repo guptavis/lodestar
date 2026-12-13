@@ -17,6 +17,7 @@ public record Article(
         float[] embedding,
         String embeddingModel,
         Instant embeddedAt,
-        String aiSummary
+        String aiSummary,
+        String detailedSummary
 ) {
 }
