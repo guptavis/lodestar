@@ -36,7 +36,7 @@ function item(id: number, title: string, relevance: number) {
   };
 }
 
-test("renders ranked cards and loads more on scroll", async ({ page }) => {
+test("renders ranked cards and loads more on click", async ({ page }) => {
   const requested: string[] = [];
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));
   await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
@@ -56,7 +56,7 @@ test("renders ranked cards and loads more on scroll", async ({ page }) => {
   await expect(page.getByText("91", { exact: true })).toBeVisible();
   await expect(page.getByText("A concise two-sentence summary of the article.").first()).toBeVisible();
 
-  await page.mouse.wheel(0, 3000);
+  await page.getByRole("button", { name: "Load more" }).click();
   await expect(page.getByRole("heading", { name: "Third article" })).toBeVisible({ timeout: 5000 });
   expect(requested.some((url) => url.includes("page=1"))).toBe(true);
 });
@@ -123,7 +123,7 @@ test("ignores a stale in-flight response after a filter change", async ({ page }
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
 
-  await page.mouse.wheel(0, 3000);
+  await page.getByRole("button", { name: "Load more" }).click();
   await expect.poll(() => page1Started).toBe(true);
 
   await page.getByRole("button", { name: "80+" }).click();
@@ -185,6 +185,8 @@ test("dedupes items repeated across pages", async ({ page }) => {
   });
 
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
+  await page.getByRole("button", { name: "Load more" }).click();
   await expect(page.getByRole("heading", { name: "Second article" })).toBeVisible({ timeout: 5000 });
   await expect(page.getByRole("heading", { name: "First article" })).toHaveCount(1);
 });

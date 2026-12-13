@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { FilterBar } from "@/components/FilterBar";
 import { ItemCard } from "@/components/ItemCard";
 import { Star } from "@/components/Logo";
+import { SkeletonCard } from "@/components/SkeletonCard";
 import { api, ApiError, type Feed, type ScoredItem, type StreamPage } from "@/lib/api";
 import { hoursToSince, loadFilterPrefs, saveFilterPrefs, sinceToHours } from "@/lib/filters";
 import { useMe } from "@/lib/useMe";
@@ -45,9 +46,8 @@ function Stream() {
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const loadingRef = useRef(false);
+  const [showTop, setShowTop] = useState(false);
   const requestSeq = useRef(0);
-  const sentinel = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -57,15 +57,21 @@ function Stream() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 800);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   const loadPage = useCallback(async (nextPage: number) => {
     const seq = ++requestSeq.current;
-    loadingRef.current = true;
     setLoading(true);
     setError(null);
     const query = new URLSearchParams({
       minScore: String(minScore),
       page: String(nextPage),
-      size: "20",
+      size: "10",
     });
     if (feedId !== null) query.set("feedId", String(feedId));
     if (since) query.set("since", since);
@@ -84,7 +90,6 @@ function Stream() {
       setError(cause instanceof Error ? cause.message : "Could not load your stream");
     } finally {
       if (requestSeq.current === seq) {
-        loadingRef.current = false;
         setLoading(false);
       }
     }
@@ -96,18 +101,6 @@ function Stream() {
     setPage(0);
     void loadPage(0);
   }, [loadPage]);
-
-  useEffect(() => {
-    const target = sentinel.current;
-    if (!target || !hasMore) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting && !loadingRef.current) {
-        void loadPage(page + 1);
-      }
-    }, { rootMargin: "200px" });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasMore, loadPage, page, loading]);
 
   function updateFilter(key: string, value: string | null) {
     const next = new URLSearchParams(searchParams.toString());
@@ -181,7 +174,13 @@ function Stream() {
         </div>
       ) : null}
 
-      {items.length === 0 && !loading ? (
+      {items.length === 0 && loading ? (
+        <div className="space-y-2">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-stone-300 bg-white/50 p-12 text-center">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-500">
             <Star className="h-5 w-5" />
@@ -213,15 +212,42 @@ function Stream() {
         </div>
       )}
 
-      {loading ? (
-        <div className="flex items-center justify-center gap-2 py-4 text-sm text-stone-500">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-stone-300 border-t-brand-500" />
-          Loading…
+      {items.length > 0 && hasMore ? (
+        <div className="flex justify-center pb-4">
+          <button
+            type="button"
+            onClick={() => void loadPage(page + 1)}
+            disabled={loading}
+            className="rounded-xl bg-brand-900 px-6 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-800 disabled:opacity-50"
+          >
+            {loading ? "Loading…" : "Load more"}
+          </button>
         </div>
       ) : null}
-      <div ref={sentinel} aria-hidden className="h-4" />
+
       {!hasMore && items.length > 0 ? (
         <p className="pb-8 text-center text-xs text-stone-500">You are all caught up.</p>
+      ) : null}
+
+      {showTop ? (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Scroll to top"
+          title="Back to top"
+          className="fixed bottom-6 right-6 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-brand-900 text-white shadow-card transition-colors hover:bg-brand-800"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+            className="h-4 w-4"
+          >
+            <path d="M10 16V4M5 9l5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       ) : null}
     </section>
   );
