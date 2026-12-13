@@ -7,6 +7,10 @@ spring:
     password: ${DATABASE_PASSWORD:lodestar}
   flyway:
     enabled: true
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: never
   security:
     oauth2:
       client:
