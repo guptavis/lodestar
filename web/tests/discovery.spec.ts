@@ -42,7 +42,7 @@ test("discovers and subscribes to a feed", async ({ page }) => {
     return route.fulfill({ json: [] });
   });
 
-  await page.goto("/discover");
+  await page.goto("/feeds");
   await page.getByRole("button", { name: "Find feeds for me" }).click();
 
   await expect(page.getByText("Recommended Feed")).toBeVisible();

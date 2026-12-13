@@ -8,7 +8,6 @@ import { BrandMark } from "@/components/Logo";
 const links = [
   { href: "/", label: "Stream" },
   { href: "/feeds", label: "Feeds" },
-  { href: "/discover", label: "Discover" },
   { href: "/settings", label: "Settings" },
 ];
 
