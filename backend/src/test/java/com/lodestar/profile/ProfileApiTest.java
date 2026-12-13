@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -21,11 +23,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(FakeEmbeddingConfig.class)
 class ProfileApiTest extends PostgresTestBase {
 
+    static final UUID DEV_USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
     @Autowired
     MockMvc mvc;
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    ProfileService profiles;
 
     @Autowired
     FakeEmbeddingClient embeddings;
@@ -42,7 +49,7 @@ class ProfileApiTest extends PostgresTestBase {
     }
 
     @Test
-    void savesProfileEmbedsItAndQueuesScoring() throws Exception {
+    void savesProfileAndQueuesEmbeddingAndScoring() throws Exception {
         mvc.perform(put("/api/profile")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -55,25 +62,23 @@ class ProfileApiTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.interestProfile")
                         .value("distributed systems and Java internals"));
 
-        Integer ready = jdbc.sql("""
-                        select count(*) from users
-                        where provider = 'dev' and profile_embedding is not null
-                            and taste_vector is not null
-                            and vector_dims(profile_embedding) = 768
-                        """)
-                .query(Integer.class)
-                .single();
-        Integer jobs = jdbc.sql("""
-                        select count(*) from jobs
-                        where type = 'score_user_articles'
-                            and payload ->> 'userId' =
-                                '00000000-0000-0000-0000-000000000001'
-                        """)
-                .query(Integer.class)
-                .single();
+        assertThat(jobCount("embed_profile")).isEqualTo(1);
+        assertThat(jobCount("recompute_taste")).isEqualTo(1);
+        assertThat(jobCount("score_user_articles")).isEqualTo(1);
+        assertThat(vectorCount()).isZero();
+    }
 
-        org.assertj.core.api.Assertions.assertThat(ready).isEqualTo(1);
-        org.assertj.core.api.Assertions.assertThat(jobs).isEqualTo(1);
+    @Test
+    void embedProfileJobEmbedsAndStoresVectors() throws Exception {
+        mvc.perform(put("/api/profile")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"interestProfile\":\"distributed systems and Java internals\"}"))
+                .andExpect(status().isOk());
+
+        profiles.embedProfile(DEV_USER_ID);
+
+        assertThat(vectorCount()).isEqualTo(1);
     }
 
     @Test
@@ -121,46 +126,6 @@ class ProfileApiTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.profileVersion").value(3));
     }
 
-    @Test
-    void embedsBeforeOpeningTheTransaction() throws Exception {
-        embeddings.requireNoTransaction();
-
-        mvc.perform(put("/api/profile")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"interestProfile\":\"distributed systems and Java internals\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.profileVersion").value(2));
-    }
-
-    @Test
-    void embeddingFailureReturnsProblemJsonWithoutPartialWrites() throws Exception {
-        embeddings.failWith(new EmbeddingException("provider unavailable"));
-
-        mvc.perform(put("/api/profile")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"interestProfile\":\"distributed systems and Java internals\"}"))
-                .andExpect(status().is5xxServerError())
-                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
-
-        assertProfileAndJobsUntouched();
-    }
-
-    @Test
-    void emptyEmbeddingBatchReturnsProblemJsonWithoutPartialWrites() throws Exception {
-        embeddings.returnEmptyBatch();
-
-        mvc.perform(put("/api/profile")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"interestProfile\":\"distributed systems and Java internals\"}"))
-                .andExpect(status().is5xxServerError())
-                .andExpect(content().contentTypeCompatibleWith("application/problem+json"));
-
-        assertProfileAndJobsUntouched();
-    }
-
     private void saveProfile(String interestProfile) throws Exception {
         mvc.perform(put("/api/profile")
                         .with(csrf())
@@ -169,21 +134,23 @@ class ProfileApiTest extends PostgresTestBase {
                 .andExpect(status().isOk());
     }
 
-    private void assertProfileAndJobsUntouched() {
-        Integer dirty = jdbc.sql("""
+    private int jobCount(String type) {
+        Integer count = jdbc.sql("select count(*) from jobs where type = :type")
+                .param("type", type)
+                .query(Integer.class)
+                .single();
+        return count == null ? 0 : count;
+    }
+
+    private int vectorCount() {
+        Integer count = jdbc.sql("""
                         select count(*) from users
-                        where provider = 'dev' and (interest_profile is not null
-                            or profile_version <> 1
-                            or profile_embedding is not null
-                            or taste_vector is not null)
+                        where provider = 'dev' and profile_embedding is not null
+                            and taste_vector is not null
+                            and vector_dims(profile_embedding) = 768
                         """)
                 .query(Integer.class)
                 .single();
-        Integer jobs = jdbc.sql("select count(*) from jobs")
-                .query(Integer.class)
-                .single();
-
-        assertThat(dirty).isZero();
-        assertThat(jobs).isZero();
+        return count == null ? 0 : count;
     }
 }

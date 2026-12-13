@@ -5,20 +5,20 @@ import com.lodestar.auth.User;
 import com.lodestar.auth.UserRepository;
 import com.lodestar.jobs.JobRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ProfileServiceTest {
@@ -26,22 +26,53 @@ class ProfileServiceTest {
     static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     UserRepository users = mock(UserRepository.class);
+    EmbeddingClient embeddings = mock(EmbeddingClient.class);
     JobRepository jobs = mock(JobRepository.class);
-    PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
+    TransactionTemplate transactions = mock(TransactionTemplate.class);
+
+    ProfileService service() {
+        return new ProfileService(users, embeddings, jobs, new ObjectMapper(), transactions);
+    }
 
     @Test
-    void rejectsEmptyEmbeddingBatchWithoutWriting() {
+    void saveUpdatesProfileAndQueuesJobsWithoutEmbedding() {
         when(users.findById(USER_ID)).thenReturn(Optional.of(
                 new User(USER_ID, "dev", "dev-user", "dev@lodestar.local", "Dev User", null, 1)));
-        ProfileService service = new ProfileService(
-                users, texts -> List.of(), jobs, new ObjectMapper(),
-                new TransactionTemplate(transactions));
+        when(users.updateProfile(eq(USER_ID), anyString())).thenReturn(Optional.of(1));
+        when(transactions.execute(any())).thenAnswer(inv -> {
+            TransactionCallback<?> callback = inv.getArgument(0);
+            return callback.doInTransaction(mock(TransactionStatus.class));
+        });
 
-        assertThatThrownBy(() -> service.save(USER_ID, "distributed systems and Java internals"))
-                .isInstanceOf(EmbeddingException.class);
+        service().save(USER_ID, "distributed systems and Java internals");
 
-        verify(users, never()).updateProfile(any(), anyString());
+        verify(users).updateProfile(USER_ID, "distributed systems and Java internals");
+        verify(jobs).enqueue(eq("embed_profile"), anyString());
+        verify(jobs).enqueue(eq("recompute_taste"), anyString());
+        verify(jobs).enqueue(eq("score_user_articles"), anyString());
+        verify(embeddings, never()).embed(any());
+    }
+
+    @Test
+    void embedProfileEmbedsAndUpdatesVectors() {
+        when(users.findById(USER_ID)).thenReturn(Optional.of(
+                new User(USER_ID, "dev", "dev-user", "dev@lodestar.local", "Dev User",
+                        "distributed systems and Java internals", 1)));
+        when(embeddings.embed(any())).thenReturn(List.of(new float[768]));
+
+        service().embedProfile(USER_ID);
+
+        verify(users).updateVectors(eq(USER_ID), any(float[].class), any(float[].class));
+    }
+
+    @Test
+    void embedProfileSkipsWhenNotOnboarded() {
+        when(users.findById(USER_ID)).thenReturn(Optional.of(
+                new User(USER_ID, "dev", "dev-user", "dev@lodestar.local", "Dev User", null, 1)));
+
+        service().embedProfile(USER_ID);
+
+        verify(embeddings, never()).embed(any());
         verify(users, never()).updateVectors(any(), any(), any());
-        verifyNoInteractions(jobs);
     }
 }

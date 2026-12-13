@@ -41,22 +41,28 @@ public class ProfileService {
         users.findById(userId).orElseThrow(
                 () -> new ApiException(HttpStatus.UNAUTHORIZED, "User no longer exists"));
 
-        List<float[]> vectors = embeddings.embed(List.of(interestProfile));
+        return transactions.execute(status -> {
+            users.updateProfile(userId, interestProfile).orElseThrow(
+                    () -> new ApiException(HttpStatus.UNAUTHORIZED, "User no longer exists"));
+            jobs.enqueue("embed_profile", payload(Map.of("userId", userId.toString())));
+            jobs.enqueue("recompute_taste", payload(Map.of("userId", userId.toString())));
+            jobs.enqueue("score_user_articles", payload(Map.of("userId", userId.toString())));
+            return users.findById(userId).orElseThrow();
+        });
+    }
+
+    public void embedProfile(UUID userId) {
+        User user = users.findById(userId).orElse(null);
+        if (user == null || !user.onboarded()) {
+            return;
+        }
+        List<float[]> vectors = embeddings.embed(List.of(user.interestProfile()));
         if (vectors == null || vectors.size() != 1 || vectors.getFirst() == null) {
             throw new EmbeddingException(
                     "Embedding provider returned an unexpected number of vectors");
         }
         float[] profileVector = VectorUtils.normalize(vectors.getFirst());
-
-        return transactions.execute(status -> {
-            users.updateProfile(userId, interestProfile).orElseThrow(
-                    () -> new ApiException(HttpStatus.UNAUTHORIZED, "User no longer exists"));
-            users.updateVectors(userId, profileVector, profileVector);
-
-            jobs.enqueue("recompute_taste", payload(Map.of("userId", userId.toString())));
-            jobs.enqueue("score_user_articles", payload(Map.of("userId", userId.toString())));
-            return users.findById(userId).orElseThrow();
-        });
+        users.updateVectors(userId, profileVector, profileVector);
     }
 
     private String payload(Map<String, String> value) {
