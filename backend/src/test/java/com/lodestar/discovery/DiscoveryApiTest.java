@@ -144,6 +144,30 @@ class DiscoveryApiTest extends PostgresTestBase {
                 .andExpect(jsonPath("$.detail").value("Rate limit exceeded"));
     }
 
+    @Test
+    void limitsToTenCandidates() throws Exception {
+        StringBuilder feeds = new StringBuilder("[");
+        for (int i = 0; i < 12; i++) {
+            if (i < 10) {
+                stubFeed("/feed" + i + ".xml", "Feed " + i);
+            }
+            if (i > 0) {
+                feeds.append(',');
+            }
+            feeds.append("{\"title\":\"Feed ").append(i)
+                    .append("\",\"feed_url\":\"").append(server.baseUrl())
+                    .append("/feed").append(i).append(".xml")
+                    .append("\",\"reason\":\"ok\"}");
+        }
+        feeds.append(']');
+        chat.enqueue("{\"feeds\":" + feeds + "}");
+        User user = newOnboardedUser("cap");
+
+        mvc.perform(post("/api/discovery").with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(10));
+    }
+
     private User newOnboardedUser(String prefix) {
         String subject = prefix + "-" + UUID.randomUUID();
         User user = userRepository.upsert(UUID.randomUUID(), "dev", subject, null, null);
