@@ -47,9 +47,11 @@ function EyeOff() {
 export function ItemCard({
   item,
   onFeedback,
+  onSummarize,
 }: {
   item: ScoredItem;
   onFeedback: (action: "like" | "none" | "hide") => void;
+  onSummarize: () => void;
 }) {
   const date = new Date(item.publishedAt).toLocaleDateString(undefined, {
     month: "short",
@@ -111,6 +113,24 @@ export function ItemCard({
             className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-red-600"
           >
             <EyeOff />
+          </button>
+          <button
+            type="button"
+            onClick={onSummarize}
+            aria-label="Summarize"
+            title="Summarize"
+            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              aria-hidden="true"
+              className="h-4 w-4"
+            >
+              <path d="M4 6h12M4 10h12M4 14h8" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
       </div>

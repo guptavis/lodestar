@@ -190,3 +190,23 @@ test("dedupes items repeated across pages", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Second article" })).toBeVisible({ timeout: 5000 });
   await expect(page.getByRole("heading", { name: "First article" })).toHaveCount(1);
 });
+
+test("summarizes an article in a drawer", async ({ page }) => {
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
+  await page.route("**/api/items?**", (route) => route.fulfill({
+    json: { items: [item(1, "First article", 91)], page: 0, size: 20, hasMore: false },
+  }));
+  await page.route("**/api/items/*/summary", (route) => route.fulfill({
+    json: { articleId: 1, summary: "The key idea.\n- insight one\n- insight two" },
+  }));
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Summarize" }).click();
+
+  await expect(page.getByText("Key ideas")).toBeVisible();
+  await expect(page.getByText("insight one")).toBeVisible();
+
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("Key ideas")).toBeHidden();
+});

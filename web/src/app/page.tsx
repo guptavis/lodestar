@@ -7,6 +7,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { ItemCard } from "@/components/ItemCard";
 import { Star } from "@/components/Logo";
 import { SkeletonCard } from "@/components/SkeletonCard";
+import { SummaryDrawer } from "@/components/SummaryDrawer";
 import { api, ApiError, type Feed, type ScoredItem, type StreamPage } from "@/lib/api";
 import { hoursToSince, loadFilterPrefs, saveFilterPrefs, sinceToHours } from "@/lib/filters";
 import { useMe } from "@/lib/useMe";
@@ -47,6 +48,11 @@ function Stream() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showTop, setShowTop] = useState(false);
+  const [summary, setSummary] = useState<{
+    title: string | null;
+    text: string | null;
+    loading: boolean;
+  } | null>(null);
   const requestSeq = useRef(0);
 
   useEffect(() => {
@@ -119,6 +125,19 @@ function Stream() {
       feedId: nextFeedId,
       dateWindow: sinceToHours(nextSince),
     });
+  }
+
+  async function summarize(articleId: number, title: string | null) {
+    setSummary({ title, text: null, loading: true });
+    try {
+      const data = await api<{ articleId: number; summary: string }>(
+        `/api/items/${articleId}/summary`,
+        { method: "POST" },
+      );
+      setSummary({ title, text: data.summary, loading: false });
+    } catch {
+      setSummary({ title, text: null, loading: false });
+    }
   }
 
   async function feedback(articleId: number, action: "like" | "none" | "hide") {
@@ -207,6 +226,7 @@ function Stream() {
               key={item.articleId}
               item={item}
               onFeedback={(action) => feedback(item.articleId, action)}
+              onSummarize={() => summarize(item.articleId, item.title)}
             />
           ))}
         </div>
@@ -248,6 +268,15 @@ function Stream() {
             <path d="M10 16V4M5 9l5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
+      ) : null}
+
+      {summary ? (
+        <SummaryDrawer
+          title={summary.title}
+          summary={summary.text}
+          loading={summary.loading}
+          onClose={() => setSummary(null)}
+        />
       ) : null}
     </section>
   );
