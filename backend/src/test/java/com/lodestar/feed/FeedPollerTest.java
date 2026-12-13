@@ -136,7 +136,7 @@ class FeedPollerTest extends PostgresTestBase {
         poller.poll(feedId);
         jdbc.sql("""
                         update articles set embedding = cast(:vector as vector),
-                            embedding_model = 'nomic-embed-text-v1.5', embedded_at = now()
+                            embedding_model = 'nomic-embed-text', embedded_at = now()
                         where feed_id = :feedId
                         """)
                 .param("vector", VectorUtils.toSql(FakeEmbeddingClient.vector("original")))
@@ -251,7 +251,7 @@ class FeedPollerTest extends PostgresTestBase {
                         update articles set full_content = 'Cached full body',
                             full_content_fetched_at = now(),
                             embedding = cast(:vector as vector),
-                            embedding_model = 'nomic-embed-text-v1.5',
+                            embedding_model = 'nomic-embed-text',
                             embedded_at = now()
                         where id = :id
                         """)
@@ -276,7 +276,7 @@ class FeedPollerTest extends PostgresTestBase {
                 .param("id", articleId).query(String.class).single()).isNotEmpty();
         assertThat(jdbc.sql("select embedding_model from articles where id = :id")
                 .param("id", articleId).query(String.class).single())
-                .isEqualTo("nomic-embed-text-v1.5");
+                .isEqualTo("nomic-embed-text");
         assertThat(embedJobCount(feedId)).isZero();
     }
 

@@ -8,7 +8,7 @@ explain, and summarize only the best candidates.
 
 - Spring Boot 3.5 / Java 21 / Maven, Spring JDBC, Flyway, Spring Security
 - Postgres 16 + pgvector
-- Ollama `nomic-embed-text-v1.5` (768 dimensions)
+- Ollama `nomic-embed-text` (768 dimensions)
 - DeepSeek `deepseek-flash`
 - Next.js App Router, TypeScript, Tailwind
 
@@ -18,7 +18,7 @@ Start Postgres and pull the embedding model:
 
 ```bash
 docker compose up -d postgres
-ollama pull nomic-embed-text-v1.5
+ollama pull nomic-embed-text
 ```
 
 Run the API with the dev profile. This uses a fixed local user and deterministic fake AI clients,
@@ -60,7 +60,7 @@ use the optional container instead:
 
 ```bash
 OLLAMA_BASE_URL=http://ollama:11434 docker compose --profile ollama up --build
-docker compose exec ollama ollama pull nomic-embed-text-v1.5
+docker compose exec ollama ollama pull nomic-embed-text
 ```
 
 To run the whole stack with the fixed dev login instead:

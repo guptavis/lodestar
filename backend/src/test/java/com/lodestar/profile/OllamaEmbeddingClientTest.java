@@ -55,7 +55,7 @@ class OllamaEmbeddingClientTest {
         assertThat(result).hasSize(2);
         assertThat(result.getFirst()).hasSize(768);
         verify(postRequestedFor(urlEqualTo("/api/embed"))
-                .withRequestBody(matchingJsonPath("$.model", equalTo("nomic-embed-text-v1.5")))
+                .withRequestBody(matchingJsonPath("$.model", equalTo("nomic-embed-text")))
                 .withRequestBody(matchingJsonPath("$.input[0]", equalTo("first")))
                 .withRequestBody(matchingJsonPath("$.input[1]", equalTo("second"))));
     }
@@ -131,6 +131,6 @@ class OllamaEmbeddingClientTest {
                 new AppProperties.Fetch(
                         Duration.ofSeconds(10), Duration.ofSeconds(10), 2_097_152, 5, true),
                 new AppProperties.DeepSeek("http://localhost:9", "key", "deepseek-flash"),
-                new AppProperties.Ollama(ollamaUrl, "nomic-embed-text-v1.5"));
+                new AppProperties.Ollama(ollamaUrl, "nomic-embed-text"));
     }
 }

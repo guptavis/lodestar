@@ -105,7 +105,7 @@ Real embeddings use Ollama locally. To enable on the VPS:
 
 ```bash
 OLLAMA_BASE_URL=http://ollama:11434 docker compose --profile ollama up -d
-docker compose exec ollama ollama pull nomic-embed-text-v1.5
+docker compose exec ollama ollama pull nomic-embed-text
 ```
 
 Then in `.env` set:

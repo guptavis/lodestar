@@ -264,6 +264,6 @@ class SafeHttpClientTest {
                 new AppProperties.Fetch(
                         Duration.ofSeconds(2), readTimeout, maxBytes, 5, allowPrivate),
                 new AppProperties.DeepSeek("http://localhost:9", "key", "deepseek-flash"),
-                new AppProperties.Ollama("http://localhost:11434", "nomic-embed-text-v1.5"));
+                new AppProperties.Ollama("http://localhost:11434", "nomic-embed-text"));
     }
 }

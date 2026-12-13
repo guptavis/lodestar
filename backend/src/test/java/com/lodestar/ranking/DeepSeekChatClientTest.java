@@ -78,7 +78,7 @@ class DeepSeekChatClientTest {
                 new AppProperties.Fetch(
                         Duration.ofSeconds(10), Duration.ofSeconds(10), 2_097_152, 5, true),
                 new AppProperties.DeepSeek(server.baseUrl(), "test-key", "deepseek-flash"),
-                new AppProperties.Ollama("http://localhost:11434", "nomic-embed-text-v1.5"));
+                new AppProperties.Ollama("http://localhost:11434", "nomic-embed-text"));
         RestClient http = RestClient.builder().baseUrl(server.baseUrl()).build();
         return new DeepSeekChatClient(http, properties);
     }

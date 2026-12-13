@@ -66,7 +66,7 @@ class EmbeddingJobTest extends PostgresTestBase {
                         select count(*) from articles
                         where feed_id = :feedId and embedding is not null
                             and vector_dims(embedding) = 768
-                            and embedding_model = 'nomic-embed-text-v1.5'
+                            and embedding_model = 'nomic-embed-text'
                             and embedded_at is not null
                         """)
                 .param("feedId", feedId)

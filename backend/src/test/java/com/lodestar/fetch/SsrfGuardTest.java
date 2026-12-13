@@ -97,6 +97,6 @@ class SsrfGuardTest {
                 new AppProperties.Fetch(
                         Duration.ofSeconds(10), Duration.ofSeconds(10), 2_097_152, 5, allowPrivate),
                 new AppProperties.DeepSeek("http://localhost:9", "key", "deepseek-flash"),
-                new AppProperties.Ollama("http://localhost:11434", "nomic-embed-text-v1.5")));
+                new AppProperties.Ollama("http://localhost:11434", "nomic-embed-text")));
     }
 }
