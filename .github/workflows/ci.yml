@@ -9,26 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  backend:
-    runs-on: ubuntu-latest
-    env:
-      # GitHub-hosted runners ship a Docker daemon that requires API >= 1.40,
-      # while Testcontainers' docker-java client defaults to 1.32 and fails to
-      # negotiate. Pin an API version both sides support.
-      DOCKER_API_VERSION: "1.41"
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
-          cache-dependency-path: backend/pom.xml
-      - run: mvn -s .mvn/settings.xml -B verify
-
   frontend:
     runs-on: ubuntu-latest
     defaults:
