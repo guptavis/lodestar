@@ -1,4 +1,46 @@
+import Markdown, { type Components } from "react-markdown";
 import { Star } from "@/components/Logo";
+
+const markdownComponents: Components = {
+  h1: ({ children }) => (
+    <h2 className="mb-2 mt-4 font-serif text-base font-semibold text-stone-900 first:mt-0">
+      {children}
+    </h2>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mb-2 mt-4 font-serif text-base font-semibold text-stone-900 first:mt-0">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mb-1.5 mt-3 text-sm font-semibold text-stone-900">{children}</h3>
+  ),
+  h4: ({ children }) => (
+    <h4 className="mb-1 mt-3 text-sm font-semibold text-stone-800">{children}</h4>
+  ),
+  p: ({ children }) => (
+    <p className="mb-3 text-sm leading-6 text-stone-700 last:mb-0">{children}</p>
+  ),
+  ul: ({ children }) => (
+    <ul className="mb-3 list-disc space-y-1.5 pl-5 text-sm leading-6 text-stone-700">
+      {children}
+    </ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="mb-3 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-stone-700">
+      {children}
+    </ol>
+  ),
+  li: ({ children }) => <li className="pl-0.5">{children}</li>,
+  strong: ({ children }) => <strong className="font-semibold text-stone-900">{children}</strong>,
+  em: ({ children }) => <em className="italic">{children}</em>,
+  blockquote: ({ children }) => (
+    <blockquote className="mb-3 border-l-2 border-gold-300 pl-3 text-sm italic text-stone-600">
+      {children}
+    </blockquote>
+  ),
+  hr: () => <hr className="my-4 border-stone-200" />,
+};
 
 export function SummaryDrawer({
   title,
@@ -62,9 +104,7 @@ export function SummaryDrawer({
               <div className="h-4 w-2/3 animate-pulse rounded bg-stone-100" />
             </div>
           ) : summary ? (
-            <div className="whitespace-pre-line text-sm leading-6 text-stone-700">
-              {summary}
-            </div>
+            <Markdown components={markdownComponents}>{summary}</Markdown>
           ) : (
             <p className="flex items-center gap-2 text-sm text-stone-500">
               <Star className="h-4 w-4 text-gold-500" />
