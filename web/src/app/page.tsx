@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FilterBar } from "@/components/FilterBar";
 import { ItemCard } from "@/components/ItemCard";
 import { Star } from "@/components/Logo";
 import { api, ApiError, type Feed, type ScoredItem, type StreamPage } from "@/lib/api";
+import { hoursToSince, loadFilterPrefs, saveFilterPrefs, sinceToHours } from "@/lib/filters";
 import { useMe } from "@/lib/useMe";
 
 function mergeItems(current: ScoredItem[], incoming: ScoredItem[]): ScoredItem[] {
@@ -29,10 +30,14 @@ function Stream() {
   const searchParams = useSearchParams();
   const { me, error: meError } = useMe(true);
 
-  const minScore = Number(searchParams.get("minScore") ?? "40");
-  const feedIdValue = searchParams.get("feedId");
-  const feedId = feedIdValue ? Number(feedIdValue) : null;
-  const since = searchParams.get("since");
+  const prefs = useMemo(loadFilterPrefs, []);
+  const urlMinScore = searchParams.get("minScore");
+  const urlFeedId = searchParams.get("feedId");
+  const urlSince = searchParams.get("since");
+
+  const minScore = urlMinScore !== null ? Number(urlMinScore) : prefs.minScore;
+  const feedId = urlFeedId !== null ? Number(urlFeedId) : prefs.feedId;
+  const since = urlSince !== null ? urlSince : hoursToSince(prefs.dateWindow);
 
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [items, setItems] = useState<ScoredItem[]>([]);
@@ -112,6 +117,15 @@ function Stream() {
       next.set(key, value);
     }
     router.replace(next.size > 0 ? `/?${next.toString()}` : "/");
+
+    const nextMinScore = key === "minScore" ? Number(value) : minScore;
+    const nextFeedId = key === "feedId" ? (value ? Number(value) : null) : feedId;
+    const nextSince = key === "since" ? value : since;
+    saveFilterPrefs({
+      minScore: nextMinScore,
+      feedId: nextFeedId,
+      dateWindow: sinceToHours(nextSince),
+    });
   }
 
   async function feedback(articleId: number, action: "like" | "none" | "hide") {

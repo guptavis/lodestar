@@ -1,6 +1,7 @@
 "use client";
 
 import type { Feed } from "@/lib/api";
+import { sinceToHours } from "@/lib/filters";
 
 type FilterBarProps = {
   minScore: number;
@@ -9,14 +10,6 @@ type FilterBarProps = {
   feeds: Feed[];
   onChange: (key: string, value: string | null) => void;
 };
-
-function sinceOption(since: string | null): string {
-  if (!since) return "";
-  const hours = (Date.now() - new Date(since).getTime()) / 3_600_000;
-  if (hours < 36) return "24";
-  if (hours < 240) return "168";
-  return "720";
-}
 
 const SCORE_OPTIONS = [
   { value: "0", label: "Any" },
@@ -65,7 +58,7 @@ export function FilterBar({ minScore, feedId, since, feeds, onChange }: FilterBa
         </span>
         <div className="inline-flex rounded-lg bg-stone-100 p-1" role="group" aria-label="Date window">
           {DATE_OPTIONS.map((option) => {
-            const active = sinceOption(since) === option.value;
+            const active = sinceToHours(since) === option.value;
             return (
               <button
                 key={option.value || "any"}
