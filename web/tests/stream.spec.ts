@@ -75,6 +75,28 @@ test("filters are encoded in the URL", async ({ page }) => {
   await expect(page.getByText("Nothing here yet")).toBeVisible();
 });
 
+test("does not refetch infinitely with a saved date window", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "lodestar.filters",
+      JSON.stringify({ minScore: 40, feedId: null, dateWindow: "24" }),
+    );
+  });
+
+  let requests = 0;
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
+  await page.route("**/api/items**", (route) => {
+    requests += 1;
+    return route.fulfill({ json: { items: [], page: 0, size: 20, hasMore: false } });
+  });
+
+  await page.goto("/");
+  await page.waitForTimeout(1500);
+
+  expect(requests).toBeLessThanOrEqual(3);
+});
+
 test("settings saves the interest profile", async ({ page }) => {
   let saved = "";
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));

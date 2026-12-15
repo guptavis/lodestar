@@ -39,7 +39,10 @@ function Stream() {
 
   const minScore = urlMinScore !== null ? Number(urlMinScore) : prefs.minScore;
   const feedId = urlFeedId !== null ? Number(urlFeedId) : prefs.feedId;
-  const since = urlSince !== null ? urlSince : hoursToSince(prefs.dateWindow);
+  const since = useMemo(
+    () => (urlSince !== null ? urlSince : hoursToSince(prefs.dateWindow)),
+    [urlSince, prefs.dateWindow],
+  );
 
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [items, setItems] = useState<ScoredItem[]>([]);
