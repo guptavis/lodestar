@@ -39,7 +39,7 @@ public class RankingService {
     private final UserRepository users;
     private final CandidateRepository candidates;
     private final ContentExtractor content;
-    private final InterestRepository interests;
+    private final InterestThemeRepository themes;
     private final ChatClient chat;
     private final RankingResponseParser rankParser;
     private final SummaryResponseParser summaryParser;
@@ -51,7 +51,7 @@ public class RankingService {
             UserRepository users,
             CandidateRepository candidates,
             ContentExtractor content,
-            InterestRepository interests,
+            InterestThemeRepository themes,
             ChatClient chat,
             RankingResponseParser rankParser,
             SummaryResponseParser summaryParser,
@@ -61,7 +61,7 @@ public class RankingService {
         this.users = users;
         this.candidates = candidates;
         this.content = content;
-        this.interests = interests;
+        this.themes = themes;
         this.chat = chat;
         this.rankParser = rankParser;
         this.summaryParser = summaryParser;
@@ -97,8 +97,9 @@ public class RankingService {
         Set<Long> allowedIds = candidatesForUser.stream()
                 .map(candidate -> candidate.article().id())
                 .collect(Collectors.toSet());
-        List<String> liked = interests.topLiked(userId, 20);
-        List<String> disliked = interests.topDisliked(userId, 20);
+        InterestThemeRepository.Themes themeData = themes.findThemes(userId).orElse(null);
+        List<String> liked = themeData == null ? List.of() : themeData.liked();
+        List<String> disliked = themeData == null ? List.of() : themeData.disliked();
         String prompt = buildRankPrompt(user, liked, disliked, candidatesForUser, summaries);
 
         RankingParseException last = null;
@@ -179,9 +180,9 @@ public class RankingService {
             Map<Long, String> summaries) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("Interest profile:\n").append(user.interestProfile()).append("\n\n");
-        prompt.append("Topics the reader likes:\n");
+        prompt.append("Themes the reader likes:\n");
         appendTerms(prompt, liked);
-        prompt.append("\nTopics the reader dislikes:\n");
+        prompt.append("\nThemes the reader dislikes:\n");
         appendTerms(prompt, disliked);
         prompt.append("""
 

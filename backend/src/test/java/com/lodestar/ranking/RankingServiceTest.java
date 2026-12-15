@@ -136,10 +136,10 @@ class RankingServiceTest extends PostgresTestBase {
     }
 
     @Test
-    void includesInterestTermsInTheRankPrompt() {
+    void includesInterestThemesInTheRankPrompt() {
         jdbc.sql("""
-                        insert into user_interests (user_id, term, weight) values
-                        (:userId, 'rust', 2), (:userId, 'crypto', -1)
+                        insert into user_interest_themes (user_id, liked_themes, disliked_themes, feedback_count)
+                        values (:userId, 'rust\npostgres', 'crypto', 21)
                         """)
                 .param("userId", userId).update();
         chat.enqueue(summaryJson(articleId, "Two. Sentences."), scoreJson(articleId, 80));
@@ -147,9 +147,9 @@ class RankingServiceTest extends PostgresTestBase {
         ranking.rankForUser(userId);
 
         assertThat(chat.prompts().get(1))
-                .contains("Topics the reader likes:")
+                .contains("Themes the reader likes:")
                 .contains("rust")
-                .contains("Topics the reader dislikes:")
+                .contains("Themes the reader dislikes:")
                 .contains("crypto");
     }
 
