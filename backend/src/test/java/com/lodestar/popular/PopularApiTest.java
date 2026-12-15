@@ -25,11 +25,12 @@ class PopularApiTest extends PostgresTestBase {
     @Test
     void returnsPopularItems() throws Exception {
         when(service.popular()).thenReturn(List.of(
-                new PopularItem("A great article", "https://example.com/post",
+                new PopularItem(100L, "A great article", "https://example.com/post",
                         120, 45, "example.com", Instant.ofEpochSecond(1600000000))));
 
         mvc.perform(get("/api/popular"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].articleId").value(100))
                 .andExpect(jsonPath("$[0].title").value("A great article"))
                 .andExpect(jsonPath("$[0].score").value(120))
                 .andExpect(jsonPath("$[0].comments").value(45))

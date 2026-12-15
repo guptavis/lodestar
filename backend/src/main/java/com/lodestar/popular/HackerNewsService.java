@@ -2,6 +2,10 @@ package com.lodestar.popular;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lodestar.article.ArticleRepository;
+import com.lodestar.feed.Feed;
+import com.lodestar.feed.FeedRepository;
+import com.lodestar.feed.ParsedEntry;
 import com.lodestar.fetch.HttpResult;
 import com.lodestar.fetch.SafeHttpClient;
 import org.slf4j.Logger;
@@ -24,18 +28,28 @@ public class HackerNewsService {
 
     private static final Logger log = LoggerFactory.getLogger(HackerNewsService.class);
     private static final String HN_BASE = "https://hacker-news.firebaseio.com/v0";
+    private static final String HN_RSS_URL = "https://news.ycombinator.com/rss";
     private static final int MAX_STORIES = 30;
     private static final Duration CACHE_TTL = Duration.ofMinutes(5);
 
     private final SafeHttpClient http;
     private final ObjectMapper objectMapper;
+    private final FeedRepository feeds;
+    private final ArticleRepository articles;
 
     private volatile List<PopularItem> cached = List.of();
     private volatile Instant cachedAt = Instant.EPOCH;
+    private volatile Long hnFeedId;
 
-    public HackerNewsService(SafeHttpClient http, ObjectMapper objectMapper) {
+    public HackerNewsService(
+            SafeHttpClient http,
+            ObjectMapper objectMapper,
+            FeedRepository feeds,
+            ArticleRepository articles) {
         this.http = http;
         this.objectMapper = objectMapper;
+        this.feeds = feeds;
+        this.articles = articles;
     }
 
     public List<PopularItem> popular() {
@@ -116,11 +130,34 @@ public class HackerNewsService {
             int score = item.path("score").asInt(0);
             int comments = item.path("descendants").asInt(0);
             long time = item.path("time").asLong(0);
-            return new PopularItem(title, url, score, comments, domain(url),
-                    time == 0 ? null : Instant.ofEpochSecond(time));
+            Instant submittedAt = time == 0 ? null : Instant.ofEpochSecond(time);
+            return new PopularItem(ingest(id, title, url, submittedAt),
+                    title, url, score, comments, domain(url), submittedAt);
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    private long ingest(long itemId, String title, String url, Instant publishedAt) {
+        return articles.findIdByLink(url).orElseGet(() -> articles.upsert(
+                hnFeedId(),
+                new ParsedEntry("hn-best-" + itemId, title, url, null, null, publishedAt, null)));
+    }
+
+    private long hnFeedId() {
+        Long id = hnFeedId;
+        if (id == null) {
+            synchronized (this) {
+                id = hnFeedId;
+                if (id == null) {
+                    id = feeds.findByUrl(HN_RSS_URL)
+                            .map(Feed::id)
+                            .orElseGet(() -> feeds.upsert(HN_RSS_URL, null, "Hacker News", null));
+                    hnFeedId = id;
+                }
+            }
+        }
+        return id;
     }
 
     private boolean isHttp(String url) {

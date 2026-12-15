@@ -1,14 +1,20 @@
 package com.lodestar.popular;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lodestar.article.ArticleRepository;
+import com.lodestar.feed.FeedRepository;
+import com.lodestar.feed.ParsedEntry;
 import com.lodestar.fetch.HttpResult;
 import com.lodestar.fetch.SafeHttpClient;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -17,10 +23,18 @@ import static org.mockito.Mockito.when;
 class HackerNewsServiceTest {
 
     private final SafeHttpClient http = mock(SafeHttpClient.class);
-    private final HackerNewsService service = new HackerNewsService(http, new ObjectMapper());
+    private final FeedRepository feeds = mock(FeedRepository.class);
+    private final ArticleRepository articles = mock(ArticleRepository.class);
+    private final HackerNewsService service =
+            new HackerNewsService(http, new ObjectMapper(), feeds, articles);
 
     @Test
     void returnsStoriesWithUrlsAndSkipsUrlLessOnes() {
+        when(feeds.findByUrl(anyString())).thenReturn(Optional.empty());
+        when(feeds.upsert(anyString(), any(), any(), any())).thenReturn(7L);
+        when(articles.findIdByLink(anyString())).thenReturn(Optional.empty());
+        when(articles.upsert(anyLong(), any(ParsedEntry.class))).thenReturn(100L);
+
         when(http.get(anyString(), anyMap())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.endsWith("beststories.json")) {
@@ -39,6 +53,7 @@ class HackerNewsServiceTest {
         var items = service.popular();
 
         assertThat(items).hasSize(1);
+        assertThat(items.get(0).articleId()).isEqualTo(100L);
         assertThat(items.get(0).title()).isEqualTo("A great article");
         assertThat(items.get(0).score()).isEqualTo(120);
         assertThat(items.get(0).comments()).isEqualTo(45);

@@ -17,6 +17,7 @@ test("renders popular stories", async ({ page }) => {
     route.fulfill({
       json: [
         {
+          articleId: 1,
           title: "A great article",
           url: "https://example.com/post",
           score: 120,
@@ -25,6 +26,7 @@ test("renders popular stories", async ({ page }) => {
           submittedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
         },
         {
+          articleId: 2,
           title: "Another story",
           url: "https://example.org/2",
           score: 88,
@@ -39,7 +41,12 @@ test("renders popular stories", async ({ page }) => {
   await page.goto("/popular");
 
   await expect(page.getByRole("link", { name: "A great article" })).toBeVisible();
-  await expect(page.getByText("▲ 120")).toBeVisible();
+  await expect(page.getByText("120", { exact: true })).toBeVisible();
   await expect(page.getByText("45 comments")).toBeVisible();
   await expect(page.getByText("3h ago")).toBeVisible();
+
+  await expect(page.getByRole("button", { name: "Like" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Dislike" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Summarize" }).first()).toBeVisible();
 });

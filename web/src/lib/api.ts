@@ -52,6 +52,7 @@ export type StreamPage = {
 };
 
 export type PopularItem = {
+  articleId: number;
   title: string;
   url: string;
   score: number;

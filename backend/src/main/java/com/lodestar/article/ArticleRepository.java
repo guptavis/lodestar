@@ -100,6 +100,13 @@ public class ArticleRepository {
                 .findFirst();
     }
 
+    public Optional<Long> findIdByLink(String link) {
+        return jdbc.sql("select id from articles where link = :link order by id limit 1")
+                .param("link", link)
+                .query(Long.class)
+                .optional();
+    }
+
     public List<Article> findUnembedded(long feedId, int limit) {
         return jdbc.sql("""
                         select * from articles
