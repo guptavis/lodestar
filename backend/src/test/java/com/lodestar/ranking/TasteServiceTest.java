@@ -72,8 +72,8 @@ class TasteServiceTest extends PostgresTestBase {
         tastes.recompute(userId);
 
         float[] taste = readTaste();
-        assertThat(taste[0]).isGreaterThan(0.85f);
-        assertThat(taste[1]).isLessThan(-0.4f);
+        assertThat(taste[0]).isGreaterThan(0.9f);
+        assertThat(taste[1]).isLessThan(-0.2f);
     }
 
     private long article(long feedId, String guid, float[] embedding) {

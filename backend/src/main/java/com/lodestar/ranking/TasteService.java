@@ -35,8 +35,8 @@ public class TasteService {
             float[] dislikedMean = disliked.isEmpty() ? zero : VectorUtils.mean(disliked);
             float[] affinity = VectorUtils.subtract(likedMean, dislikedMean);
             taste = VectorUtils.blend(
-                    VectorUtils.normalize(profile), 0.4,
-                    VectorUtils.normalize(affinity), 0.6);
+                    VectorUtils.normalize(profile), 0.7,
+                    VectorUtils.normalize(affinity), 0.3);
         }
         users.updateTasteVector(userId, taste);
     }
