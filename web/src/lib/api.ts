@@ -51,6 +51,15 @@ export type StreamPage = {
   hasMore: boolean;
 };
 
+export type PopularItem = {
+  title: string;
+  url: string;
+  score: number;
+  comments: number;
+  domain: string | null;
+  submittedAt: string | null;
+};
+
 export type ProblemDetails = {
   type?: string;
   title?: string;
