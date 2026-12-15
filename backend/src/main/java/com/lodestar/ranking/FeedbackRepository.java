@@ -3,6 +3,7 @@ package com.lodestar.ranking;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.UUID;
 
 @Repository
@@ -35,6 +36,27 @@ public class FeedbackRepository {
                 .param("userId", userId)
                 .param("articleId", articleId)
                 .update();
+    }
+
+    public record ArticleText(String title, String summary) {
+    }
+
+    public List<ArticleText> recentArticles(UUID userId, String action, int limit) {
+        return jdbc.sql("""
+                        select a.title, coalesce(a.ai_summary, a.summary, '') as summary
+                        from feedback fb
+                        join articles a on a.id = fb.article_id
+                        where fb.user_id = :userId and fb.action = :action
+                        order by fb.updated_at desc
+                        limit :limit
+                        """)
+                .param("userId", userId)
+                .param("action", action)
+                .param("limit", limit)
+                .query((rs, rowNum) -> new ArticleText(
+                        rs.getString("title"),
+                        rs.getString("summary")))
+                .list();
     }
 
     public boolean isInUserStream(UUID userId, long articleId) {
