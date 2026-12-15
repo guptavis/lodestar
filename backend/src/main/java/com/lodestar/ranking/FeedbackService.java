@@ -17,19 +17,24 @@ import java.util.UUID;
 public class FeedbackService {
 
     private static final int FEEDBACK_PER_MINUTE = 60;
+    private static final int SYNTHESIS_START = 20;
+    private static final int SYNTHESIS_STEP = 10;
     private static final Set<String> ACTIONS = Set.of("like", "dislike", "hide", "none");
 
     private final FeedbackRepository feedback;
+    private final InterestThemeRepository themes;
     private final InMemoryRateLimiter rateLimiter;
     private final JobRepository jobs;
     private final ObjectMapper objectMapper;
 
     public FeedbackService(
             FeedbackRepository feedback,
+            InterestThemeRepository themes,
             InMemoryRateLimiter rateLimiter,
             JobRepository jobs,
             ObjectMapper objectMapper) {
         this.feedback = feedback;
+        this.themes = themes;
         this.rateLimiter = rateLimiter;
         this.jobs = jobs;
         this.objectMapper = objectMapper;
@@ -49,28 +54,20 @@ public class FeedbackService {
         } else {
             feedback.upsert(userId, articleId, action);
             if ("like".equals(action) || "dislike".equals(action)) {
-                enqueueInterestExtraction(userId, articleId, action);
+                maybeEnqueueThemeSynthesis(userId);
             }
         }
         enqueueIfAbsent("recompute_taste", userId);
         enqueueIfAbsent("score_user_articles", userId);
     }
 
-    private void enqueueInterestExtraction(UUID userId, long articleId, String action) {
-        String value = payload(userId, articleId, action);
-        if (!jobs.existsActive("extract_interest_terms", value)) {
-            jobs.enqueue("extract_interest_terms", value);
-        }
-    }
-
-    private String payload(UUID userId, long articleId, String action) {
-        try {
-            return objectMapper.writeValueAsString(Map.of(
-                    "userId", userId.toString(),
-                    "articleId", articleId,
-                    "action", action));
-        } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Could not serialize job payload", ex);
+    private void maybeEnqueueThemeSynthesis(UUID userId) {
+        int total = themes.countFeedback(userId);
+        int last = themes.findThemes(userId)
+                .map(InterestThemeRepository.Themes::feedbackCount)
+                .orElse(0);
+        if (total >= SYNTHESIS_START && total - last >= SYNTHESIS_STEP) {
+            enqueueIfAbsent("synthesize_interest_themes", userId);
         }
     }
 

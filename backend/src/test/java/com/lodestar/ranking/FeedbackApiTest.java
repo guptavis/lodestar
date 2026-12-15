@@ -78,7 +78,8 @@ class FeedbackApiTest extends PostgresTestBase {
                 .andExpect(status().isNoContent());
 
         assertThat(feedbackAction()).isEqualTo("like");
-        assertThat(jobTypes()).contains("extract_interest_terms", "recompute_taste", "score_user_articles");
+        assertThat(jobTypes()).contains("recompute_taste", "score_user_articles");
+        assertThat(jobTypes()).doesNotContain("extract_interest_terms", "synthesize_interest_themes");
     }
 
     @Test
@@ -91,7 +92,7 @@ class FeedbackApiTest extends PostgresTestBase {
                 .andExpect(status().isNoContent());
 
         assertThat(feedbackAction()).isEqualTo("hide");
-        assertThat(jobTypes()).doesNotContain("extract_interest_terms");
+        assertThat(jobTypes()).doesNotContain("extract_interest_terms", "synthesize_interest_themes");
     }
 
     @Test
@@ -104,7 +105,6 @@ class FeedbackApiTest extends PostgresTestBase {
                 .andExpect(status().isNoContent());
 
         assertThat(feedbackAction()).isEqualTo("dislike");
-        assertThat(jobTypes()).contains("extract_interest_terms");
     }
 
     @Test
@@ -164,6 +164,33 @@ class FeedbackApiTest extends PostgresTestBase {
                         .content("{\"action\":\"like\"}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.detail").value("Rate limit exceeded"));
+    }
+
+    @Test
+    void enqueuesThemeSynthesisAfterTwentySignals() throws Exception {
+        for (int i = 0; i < 19; i++) {
+            long extra = insertArticle("feedback-extra-" + i);
+            jdbc.sql("insert into feedback (user_id, article_id, action) values (:u, :a, 'like')")
+                    .param("u", user.id()).param("a", extra).update();
+        }
+
+        mvc.perform(post("/api/items/" + articleId + "/feedback")
+                        .with(csrf()).with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"like\"}"))
+                .andExpect(status().isNoContent());
+
+        assertThat(jobTypes()).contains("synthesize_interest_themes");
+    }
+
+    private long insertArticle(String guid) {
+        return jdbc.sql("""
+                        insert into articles (feed_id, guid, title)
+                        values (:feedId, :guid, :guid)
+                        returning id
+                        """)
+                .param("feedId", feedId).param("guid", guid)
+                .query(Long.class).single();
     }
 
     private Authentication tokenFor(User value) {
