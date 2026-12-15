@@ -3,6 +3,7 @@ package com.lodestar.profile;
 import com.lodestar.auth.MeResponse;
 import com.lodestar.auth.User;
 import com.lodestar.auth.UserService;
+import com.lodestar.ranking.InterestThemeRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -12,16 +13,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/profile")
 public class ProfileController {
 
     private final UserService users;
     private final ProfileService profiles;
+    private final InterestThemeRepository themes;
 
-    public ProfileController(UserService users, ProfileService profiles) {
+    public ProfileController(UserService users, ProfileService profiles, InterestThemeRepository themes) {
         this.users = users;
         this.profiles = profiles;
+        this.themes = themes;
     }
 
     @PutMapping
@@ -29,7 +34,12 @@ public class ProfileController {
             @Valid @RequestBody ProfileRequest request,
             Authentication authentication) {
         User user = users.currentUser(authentication);
-        return MeResponse.from(profiles.save(user.id(), request.interestProfile()));
+        User saved = profiles.save(user.id(), request.interestProfile());
+        var data = themes.findThemes(saved.id()).orElse(null);
+        return MeResponse.from(
+                saved,
+                data == null ? List.of() : data.liked(),
+                data == null ? List.of() : data.disliked());
     }
 
     public record ProfileRequest(

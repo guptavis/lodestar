@@ -5,6 +5,8 @@ export type Me = {
   interestProfile: string | null;
   onboarded: boolean;
   profileVersion: number;
+  likedThemes: string[];
+  dislikedThemes: string[];
 };
 
 export type Feed = {

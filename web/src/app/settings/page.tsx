@@ -75,6 +75,49 @@ export default function SettingsPage() {
           {saving ? "Saving…" : "Save interests"}
         </button>
       </form>
+
+      {(me.likedThemes?.length > 0 || me.dislikedThemes?.length > 0) ? (
+        <div className="rounded-lg border border-zinc-200 bg-white p-6">
+          <h2 className="text-sm font-semibold text-zinc-900">Learned interests</h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            Synthesized from your likes and dislikes.
+          </p>
+          {me.likedThemes?.length > 0 ? (
+            <div className="mt-4">
+              <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-400">
+                Likes
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {me.likedThemes.map((theme) => (
+                  <span
+                    key={theme}
+                    className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700 ring-1 ring-emerald-200"
+                  >
+                    {theme}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {me.dislikedThemes?.length > 0 ? (
+            <div className="mt-4">
+              <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-400">
+                Dislikes
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {me.dislikedThemes.map((theme) => (
+                  <span
+                    key={theme}
+                    className="rounded-full bg-red-50 px-2.5 py-1 text-xs text-red-700 ring-1 ring-red-200"
+                  >
+                    {theme}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
