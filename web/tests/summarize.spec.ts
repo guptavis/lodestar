@@ -69,8 +69,59 @@ test("summarizes and chats in the drawer", async ({ page }) => {
   await page.getByPlaceholder("Ask about this article…").fill("What is it about?");
   await page.getByRole("button", { name: "Send" }).click();
 
+  const question = page.getByText("What is it about?").last();
+  await expect(question).toBeVisible();
+  await expect(question).toHaveCSS("color", "rgb(255, 255, 255)");
+
   await expect(page.getByText("The answer.")).toBeVisible();
 
   await page.getByRole("tab", { name: "Summary" }).click();
   await expect(page.getByText("The key idea.")).toBeVisible();
+});
+
+test("renders summary chunks while streaming", async ({ page }) => {
+  await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/feeds", (route) => route.fulfill({ json: [feed] }));
+  await page.route("**/api/items?**", (route) => route.fulfill({
+    json: { items: [item(1, "First article", 91)], page: 0, size: 20, hasMore: false },
+  }));
+  await page.route("**/api/items/*/chat", (route) => route.fulfill({ json: [] }));
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof Request
+            ? input.url
+            : String(input);
+      if (url.includes("/api/items/1/summary")) {
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          async start(controller) {
+            controller.enqueue(encoder.encode('{"delta":"First chunk."}\n'));
+            await new Promise<void>((resolve) => {
+              (window as unknown as { __releaseSummary?: () => void }).__releaseSummary = resolve;
+            });
+            controller.enqueue(encoder.encode('{"delta":" Second chunk."}\n{"done":true}\n'));
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { "Content-Type": "application/x-ndjson" },
+        });
+      }
+      return originalFetch(input, init);
+    };
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Summarize" }).click();
+
+  await expect(page.getByText("First chunk.")).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { __releaseSummary?: () => void }).__releaseSummary?.();
+  });
+  await expect(page.getByText("Second chunk.")).toBeVisible();
 });

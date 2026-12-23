@@ -302,41 +302,43 @@ export function SummaryDrawer({
             aria-labelledby="summary-tab"
             className="flex-1 overflow-y-auto px-5 py-4"
           >
-            {summaryLoading ? (
-              <div className="space-y-3">
-                <div className="h-4 w-full animate-pulse rounded bg-zinc-200" />
-                <div className="h-4 w-5/6 animate-pulse rounded bg-zinc-200" />
-                <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
-              </div>
-            ) : summaryError ? (
+            {summaryError ? (
               <p className="flex items-center gap-2 text-sm text-zinc-500">
                 <Star className="h-4 w-4 text-gold-500" /> Could not summarize this article.
               </p>
             ) : summary ? (
               <>
                 <Markdown components={markdownComponents}>{summary}</Markdown>
-                <div className="mt-4 flex items-center gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-400">
-                  <span>{readingTime(summary)}</span>
-                  <span className="text-zinc-300">·</span>
-                  <span>AI-generated summary</span>
-                  <span className="ml-auto flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onFeedback(liked ? "none" : "like")}
-                      className={liked ? "text-gold-600" : "hover:text-zinc-700"}
-                    >
-                      {liked ? "Liked" : "Like"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onFeedback("hide")}
-                      className="hover:text-zinc-700"
-                    >
-                      Hide
-                    </button>
-                  </span>
-                </div>
+                {summaryLoading ? null : (
+                  <div className="mt-4 flex items-center gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-400">
+                    <span>{readingTime(summary)}</span>
+                    <span className="text-zinc-300">·</span>
+                    <span>AI-generated summary</span>
+                    <span className="ml-auto flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onFeedback(liked ? "none" : "like")}
+                        className={liked ? "text-gold-600" : "hover:text-zinc-700"}
+                      >
+                        {liked ? "Liked" : "Like"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onFeedback("hide")}
+                        className="hover:text-zinc-700"
+                      >
+                        Hide
+                      </button>
+                    </span>
+                  </div>
+                )}
               </>
+            ) : summaryLoading ? (
+              <div className="space-y-3">
+                <div className="h-4 w-full animate-pulse rounded bg-zinc-200" />
+                <div className="h-4 w-5/6 animate-pulse rounded bg-zinc-200" />
+                <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
+              </div>
             ) : null}
           </div>
         ) : (
@@ -359,7 +361,11 @@ export function SummaryDrawer({
                         : "rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2"
                     }
                   >
-                    <Markdown components={markdownComponents}>{message.content}</Markdown>
+                    {message.role === "user" ? (
+                      <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                    ) : (
+                      <Markdown components={markdownComponents}>{message.content}</Markdown>
+                    )}
                   </div>
                 </div>
               ))}
