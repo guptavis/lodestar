@@ -99,7 +99,15 @@ public class SummarizeService {
                 Capture the substance, not the sequence — do not write a paragraph-by-paragraph recap.
 
                 Start the summary with a single bold "TL;DR" line: write **TL;DR:** followed by one
-                punchy sentence that captures the article's main point or most important takeaway.
+                sentence — it may wrap across a few lines if the idea needs it — that states the
+                article's core idea: the central thesis, claim, or lesson a reader should remember.
+                Write it in plain language, and do not turn it into a list of the article's points,
+                steps, or recommendations; those belong in the detailed summary below.
+
+                Good: "Caching is a correctness problem disguised as a performance trick."
+                Bad: "Caching improves performance by storing copies, invalidating entries,
+                choosing eviction policies, setting TTLs, and measuring hit rates."
+
                 Then continue with the detailed summary below it.
 
                 Format the summary in Markdown so it is easy to scan and read:

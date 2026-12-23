@@ -112,8 +112,12 @@ class SummaryApiTest extends PostgresTestBase {
                 .andReturn();
         mvc.perform(asyncDispatch(result)).andExpect(status().isOk());
 
-        String prompt = chat.prompts().getFirst();
+        String prompt = chat.prompts().getFirst().replaceAll("\\s+", " ");
         assertThat(prompt).contains("**TL;DR:**");
+        assertThat(prompt).contains("core idea");
+        assertThat(prompt).contains("one sentence");
+        assertThat(prompt).contains("Good:");
+        assertThat(prompt).contains("Bad:");
         assertThat(prompt).doesNotContain("compilers and type systems");
         assertThat(prompt).doesNotContain("Why this matters to you");
     }
