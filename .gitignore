@@ -1,4 +1,5 @@
-backend/target/
+backend/build/
+backend/.gradle/
 web/node_modules/
 web/.next/
 web/playwright-report/
