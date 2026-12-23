@@ -1,14 +1,18 @@
 package com.lodestar.ranking;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lodestar.article.Article;
 import com.lodestar.article.ArticleRepository;
+import com.lodestar.auth.User;
+import com.lodestar.auth.UserRepository;
 import com.lodestar.common.ApiException;
+import com.lodestar.popular.HackerNewsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 @Service
 public class SummarizeService {
@@ -23,29 +27,64 @@ public class SummarizeService {
     private static final int MAX_TEXT_LENGTH = 100_000;
 
     private final ArticleRepository articles;
+    private final UserRepository users;
+    private final InterestThemeRepository themes;
     private final ContentExtractor content;
     private final ChatClient chat;
-    private final ObjectMapper objectMapper;
 
     public SummarizeService(
             ArticleRepository articles,
+            UserRepository users,
+            InterestThemeRepository themes,
             ContentExtractor content,
-            ChatClient chat,
-            ObjectMapper objectMapper) {
+            ChatClient chat) {
         this.articles = articles;
+        this.users = users;
+        this.themes = themes;
         this.content = content;
         this.chat = chat;
-        this.objectMapper = objectMapper;
     }
 
-    public String summarize(UUID userId, long articleId) {
+    public record SummaryStream(Stream<String> chunks, Consumer<String> persist) {
+    }
+
+    public SummaryStream stream(UUID userId, long articleId) {
+        Article article = requireAccessible(userId, articleId);
+        String cached = article.detailedSummary();
+        if (cached != null && !cached.isBlank()) {
+            return new SummaryStream(Stream.of(cached), text -> { });
+        }
+        String prompt = buildPrompt(article, extractText(article), userContext(userId));
+        return new SummaryStream(
+                chat.stream(SYSTEM_PROMPT, prompt),
+                text -> articles.updateDetailedSummary(articleId, text));
+    }
+
+    public String summarizeString(UUID userId, long articleId) {
+        Article article = requireAccessible(userId, articleId);
+        String cached = article.detailedSummary();
+        if (cached != null && !cached.isBlank()) {
+            return cached;
+        }
+        String summary = chat.complete(SYSTEM_PROMPT,
+                buildPrompt(article, extractText(article), userContext(userId)));
+        if (summary == null || summary.isBlank()) {
+            throw new RankingParseException("Model output did not contain a summary");
+        }
+        articles.updateDetailedSummary(articleId, summary);
+        return summary;
+    }
+
+    private Article requireAccessible(UUID userId, long articleId) {
         Article article = articles.findById(articleId).orElse(null);
-        if (article == null || !articles.isSubscribed(userId, articleId)) {
+        if (article == null
+                || !articles.isSubscribedOrPublicFeed(userId, articleId, HackerNewsService.HN_RSS_URL)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Article not found");
         }
-        if (article.detailedSummary() != null && !article.detailedSummary().isBlank()) {
-            return article.detailedSummary();
-        }
+        return article;
+    }
+
+    private String extractText(Article article) {
         String text = content.extract(article).orElse(null);
         if (text == null || text.isBlank()) {
             text = article.content();
@@ -53,26 +92,41 @@ public class SummarizeService {
         if (text == null || text.isBlank()) {
             text = article.summary();
         }
-        String summary = generate(article, text);
-        articles.updateDetailedSummary(articleId, summary);
-        return summary;
+        return text == null ? "" : text;
     }
 
-    private String generate(Article article, String text) {
-        String json = chat.complete(SYSTEM_PROMPT, buildPrompt(article, text));
-        try {
-            JsonNode root = objectMapper.readTree(json);
-            String summary = root.path("summary").asText("").trim();
-            if (summary.isBlank()) {
-                throw new IllegalStateException("Model output did not contain a summary");
-            }
-            return summary;
-        } catch (Exception ex) {
-            throw new RankingParseException("Model output is not valid JSON", ex);
+    private String userContext(UUID userId) {
+        User user = users.findById(userId).orElse(null);
+        if (user == null || user.interestProfile() == null || user.interestProfile().isBlank()) {
+            return "";
         }
+        InterestThemeRepository.Themes themeData = themes.findThemes(userId).orElse(null);
+        List<String> liked = themeData == null ? List.of() : themeData.liked();
+        List<String> disliked = themeData == null ? List.of() : themeData.disliked();
+        StringBuilder context = new StringBuilder();
+        context.append("Reader interest profile:\n").append(user.interestProfile()).append('\n');
+        context.append("Themes the reader likes:\n");
+        for (String term : liked) {
+            context.append("- ").append(term).append('\n');
+        }
+        context.append("Themes the reader dislikes:\n");
+        for (String term : disliked) {
+            context.append("- ").append(term).append('\n');
+        }
+        return context.toString();
     }
 
-    private String buildPrompt(Article article, String text) {
+    private String buildPrompt(Article article, String text, String readerContext) {
+        String personalization = readerContext.isBlank()
+                ? ""
+                : """
+                Include a short "## Why this matters to you" section near the end that ties the
+                article to the reader's interest profile below. If nothing meaningfully connects,
+                omit the section.
+
+                %s
+                """.formatted(readerContext);
+
         return """
                 Write a detailed, self-contained summary of the article below, like a careful reader's notes.
 
@@ -81,22 +135,19 @@ public class SummarizeService {
                 the full article. Let the length match the depth and importance of the article: do not pad,
                 but do not artificially shorten it either.
 
-                Structure it naturally (for example, a short overview followed by the key points).
-                Capture the substance, not the sequence — do not write a paragraph-by-paragraph recap.
-
                 Start the summary with a single bold "TL;DR" line: write **TL;DR:** followed by one
                 punchy sentence that captures the article's main point or most important takeaway.
                 Then continue with the detailed summary below it.
 
-                Format the summary in Markdown so it is easy to scan and read:
+                Structure the summary so it is easy to scan:
                 - Use **bold** for key terms, names, numbers, and the main takeaway.
                 - Use *italics* for emphasis or nuance where it helps.
                 - Present the key points as a bulleted list (each bullet starts with "- ").
-                - Add short "## " subheadings to group related points where it makes sense,
-                  but keep them light and only when the article has clear sections.
+                - Add short "## " subheadings to group related points where it makes sense.
 
-                Return a JSON object:
-                {"summary":"the Markdown summary"}
+                %s
+
+                Return only the Markdown summary. Do not wrap it in JSON. Never include HTML.
 
                 Article title:
                 %s
@@ -104,8 +155,9 @@ public class SummarizeService {
                 Article text:
                 %s
                 """.formatted(
+                personalization,
                 article.title() == null ? "" : article.title(),
-                truncate(text == null ? "" : text, MAX_TEXT_LENGTH));
+                truncate(text, MAX_TEXT_LENGTH));
     }
 
     private String truncate(String value, int max) {

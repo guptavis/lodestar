@@ -1,30 +1,31 @@
 package com.lodestar.ranking;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lodestar.auth.User;
 import com.lodestar.auth.UserService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @RestController
 public class SummaryController {
 
     private final UserService users;
     private final SummarizeService summaries;
+    private final ObjectMapper objectMapper;
 
-    public SummaryController(UserService users, SummarizeService summaries) {
+    public SummaryController(UserService users, SummarizeService summaries, ObjectMapper objectMapper) {
         this.users = users;
         this.summaries = summaries;
+        this.objectMapper = objectMapper;
     }
 
-    @PostMapping("/api/items/{articleId}/summary")
-    public SummaryResponse summarize(@PathVariable long articleId, Authentication authentication) {
+    @PostMapping(value = "/api/items/{articleId}/summary", produces = "application/x-ndjson")
+    public StreamingResponseBody summarize(@PathVariable long articleId, Authentication authentication) {
         User user = users.currentUser(authentication);
-        String summary = summaries.summarize(user.id(), articleId);
-        return new SummaryResponse(articleId, summary);
-    }
-
-    public record SummaryResponse(long articleId, String summary) {
+        SummarizeService.SummaryStream result = summaries.stream(user.id(), articleId);
+        return StreamingResponses.ndjson(result.chunks(), result.persist(), objectMapper);
     }
 }

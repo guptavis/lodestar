@@ -16,6 +16,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
 import java.util.UUID;
@@ -24,8 +25,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Import(FakeChatConfig.class)
@@ -62,6 +65,7 @@ class SummaryApiTest extends PostgresTestBase {
         jdbc.sql("delete from articles").update();
         jdbc.sql("delete from feeds").update();
         user = userRepository.upsert(UUID.randomUUID(), "dev", "summary-" + UUID.randomUUID(), null, null);
+        userRepository.updateProfile(user.id(), "interested in compilers and type systems");
         feedId = feeds.upsert("https://summary.example/feed.xml", null, "Summary Feed", null);
         subscriptions.subscribe(user.id(), feedId);
         articleId = jdbc.sql("""
@@ -76,21 +80,39 @@ class SummaryApiTest extends PostgresTestBase {
     }
 
     @Test
-    void generatesAndCachesASummary() throws Exception {
-        chat.enqueue("{\"summary\":\"Intro paragraph.\\n- point one\\n- point two\"}");
+    void streamsAndCachesASummary() throws Exception {
+        chat.enqueue("**TL;DR:** The core idea.\n- point one\n- point two");
 
-        mvc.perform(post("/api/items/" + articleId + "/summary")
+        MvcResult first = mvc.perform(post("/api/items/" + articleId + "/summary")
                         .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mvc.perform(asyncDispatch(first))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.articleId").value(articleId))
-                .andExpect(jsonPath("$.summary").value(containsString("point one")));
+                .andExpect(content().string(containsString("point one")));
 
-        mvc.perform(post("/api/items/" + articleId + "/summary")
+        MvcResult second = mvc.perform(post("/api/items/" + articleId + "/summary")
                         .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mvc.perform(asyncDispatch(second))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.summary").value(containsString("point one")));
+                .andExpect(content().string(containsString("point one")));
 
         assertThat(chat.prompts()).hasSize(1);
+    }
+
+    @Test
+    void includesTheReaderProfileInThePrompt() throws Exception {
+        chat.enqueue("**TL;DR:** The core idea.");
+
+        MvcResult result = mvc.perform(post("/api/items/" + articleId + "/summary")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mvc.perform(asyncDispatch(result)).andExpect(status().isOk());
+
+        assertThat(chat.prompts().getFirst()).contains("compilers and type systems");
     }
 
     @Test
