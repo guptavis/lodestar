@@ -59,23 +59,6 @@ public class FeedbackRepository {
                 .list();
     }
 
-    public boolean isFeedbackAllowed(UUID userId, long articleId, String popularFeedUrl) {
-        Integer count = jdbc.sql("""
-                        select count(*) from articles a
-                        join feeds f on f.id = a.feed_id
-                        left join subscriptions s
-                            on s.feed_id = a.feed_id and s.user_id = :userId
-                        where a.id = :articleId
-                          and (s.user_id is not null or f.feed_url = :popularFeedUrl)
-                        """)
-                .param("userId", userId)
-                .param("articleId", articleId)
-                .param("popularFeedUrl", popularFeedUrl)
-                .query(Integer.class)
-                .single();
-        return count != null && count > 0;
-    }
-
     public List<Long> excludedArticleIds(UUID userId) {
         return jdbc.sql("""
                         select article_id from feedback

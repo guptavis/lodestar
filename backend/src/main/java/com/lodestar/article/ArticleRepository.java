@@ -189,6 +189,23 @@ public class ArticleRepository {
         return count != null && count > 0;
     }
 
+    public boolean isSubscribedOrPublicFeed(UUID userId, long articleId, String publicFeedUrl) {
+        Integer count = jdbc.sql("""
+                        select count(*) from articles a
+                        join feeds f on f.id = a.feed_id
+                        left join subscriptions s
+                            on s.feed_id = a.feed_id and s.user_id = :userId
+                        where a.id = :articleId
+                          and (s.user_id is not null or f.feed_url = :publicFeedUrl)
+                        """)
+                .param("userId", userId)
+                .param("articleId", articleId)
+                .param("publicFeedUrl", publicFeedUrl)
+                .query(Integer.class)
+                .single();
+        return count != null && count > 0;
+    }
+
     public void updateFullContent(long id, String fullContent, Instant fetchedAt) {
         jdbc.sql("""
                         update articles set full_content = :content,

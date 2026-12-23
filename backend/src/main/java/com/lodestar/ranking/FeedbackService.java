@@ -2,6 +2,7 @@ package com.lodestar.ranking;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lodestar.article.ArticleRepository;
 import com.lodestar.common.ApiException;
 import com.lodestar.common.InMemoryRateLimiter;
 import com.lodestar.jobs.JobRepository;
@@ -27,18 +28,21 @@ public class FeedbackService {
     private final InMemoryRateLimiter rateLimiter;
     private final JobRepository jobs;
     private final ObjectMapper objectMapper;
+    private final ArticleRepository articles;
 
     public FeedbackService(
             FeedbackRepository feedback,
             InterestThemeRepository themes,
             InMemoryRateLimiter rateLimiter,
             JobRepository jobs,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ArticleRepository articles) {
         this.feedback = feedback;
         this.themes = themes;
         this.rateLimiter = rateLimiter;
         this.jobs = jobs;
         this.objectMapper = objectMapper;
+        this.articles = articles;
     }
 
     public void apply(UUID userId, long articleId, String action) {
@@ -47,7 +51,7 @@ public class FeedbackService {
                     "action must be one of like, dislike, hide, none");
         }
         rateLimiter.check("feedback:" + userId, FEEDBACK_PER_MINUTE, Duration.ofMinutes(1));
-        if (!feedback.isFeedbackAllowed(userId, articleId, HackerNewsService.HN_RSS_URL)) {
+        if (!articles.isSubscribedOrPublicFeed(userId, articleId, HackerNewsService.HN_RSS_URL)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Article not found");
         }
         if ("none".equals(action)) {
