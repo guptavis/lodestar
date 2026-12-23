@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lodestar.common.ApiException;
 import com.lodestar.common.InMemoryRateLimiter;
 import com.lodestar.jobs.JobRepository;
+import com.lodestar.popular.HackerNewsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -46,7 +47,7 @@ public class FeedbackService {
                     "action must be one of like, dislike, hide, none");
         }
         rateLimiter.check("feedback:" + userId, FEEDBACK_PER_MINUTE, Duration.ofMinutes(1));
-        if (!feedback.isInUserStream(userId, articleId)) {
+        if (!feedback.isFeedbackAllowed(userId, articleId, HackerNewsService.HN_RSS_URL)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Article not found");
         }
         if ("none".equals(action)) {

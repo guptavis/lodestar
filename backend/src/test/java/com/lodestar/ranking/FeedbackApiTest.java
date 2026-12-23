@@ -147,6 +147,28 @@ class FeedbackApiTest extends PostgresTestBase {
     }
 
     @Test
+    void allowsFeedbackOnHackerNewsStoriesWithoutSubscription() throws Exception {
+        long hnFeedId = feeds.upsert("https://news.ycombinator.com/rss", null, "Hacker News", null);
+        long hnArticleId = jdbc.sql("""
+                        insert into articles (feed_id, guid, title, link)
+                        values (:feedId, 'hn-best-1', 'HN story', 'https://example.com/hn')
+                        returning id
+                        """)
+                .param("feedId", hnFeedId)
+                .query(Long.class)
+                .single();
+
+        mvc.perform(post("/api/items/" + hnArticleId + "/feedback")
+                        .with(csrf())
+                        .with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"hide\"}"))
+                .andExpect(status().isNoContent());
+
+        assertThat(feedbackAction(hnArticleId)).isEqualTo("hide");
+    }
+
+    @Test
     void enforcesTheFeedbackRateLimit() throws Exception {
         for (int attempt = 0; attempt < 60; attempt++) {
             mvc.perform(post("/api/items/" + articleId + "/feedback")
@@ -199,8 +221,12 @@ class FeedbackApiTest extends PostgresTestBase {
     }
 
     private String feedbackAction() {
+        return feedbackAction(articleId);
+    }
+
+    private String feedbackAction(long article) {
         return jdbc.sql("select action from feedback where user_id = :u and article_id = :a")
-                .param("u", user.id()).param("a", articleId)
+                .param("u", user.id()).param("a", article)
                 .query(String.class).list().stream().findFirst().orElse(null);
     }
 

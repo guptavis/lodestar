@@ -28,7 +28,7 @@ public class HackerNewsService {
 
     private static final Logger log = LoggerFactory.getLogger(HackerNewsService.class);
     private static final String HN_BASE = "https://hacker-news.firebaseio.com/v0";
-    private static final String HN_RSS_URL = "https://news.ycombinator.com/rss";
+    public static final String HN_RSS_URL = "https://news.ycombinator.com/rss";
     private static final int MAX_STORIES = 30;
     private static final Duration CACHE_TTL = Duration.ofMinutes(5);
 
