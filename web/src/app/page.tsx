@@ -52,9 +52,10 @@ function Stream() {
   const [error, setError] = useState<string | null>(null);
   const [showTop, setShowTop] = useState(false);
   const [summary, setSummary] = useState<{
+    articleId: number;
     title: string | null;
-    text: string | null;
-    loading: boolean;
+    link: string | null;
+    liked: boolean;
   } | null>(null);
   const requestSeq = useRef(0);
 
@@ -130,17 +131,8 @@ function Stream() {
     });
   }
 
-  async function summarize(articleId: number, title: string | null) {
-    setSummary({ title, text: null, loading: true });
-    try {
-      const data = await api<{ articleId: number; summary: string }>(
-        `/api/items/${articleId}/summary`,
-        { method: "POST" },
-      );
-      setSummary({ title, text: data.summary, loading: false });
-    } catch {
-      setSummary({ title, text: null, loading: false });
-    }
+  function summarize(articleId: number, title: string | null, link: string | null, liked: boolean) {
+    setSummary({ articleId, title, link, liked });
   }
 
   async function feedback(articleId: number, action: "like" | "none" | "hide" | "dislike") {
@@ -229,7 +221,7 @@ function Stream() {
               key={item.articleId}
               item={item}
               onFeedback={(action) => feedback(item.articleId, action)}
-              onSummarize={() => summarize(item.articleId, item.title)}
+              onSummarize={() => summarize(item.articleId, item.title, item.link, item.feedback === "like")}
             />
           ))}
         </div>
@@ -275,9 +267,11 @@ function Stream() {
 
       {summary ? (
         <SummaryDrawer
+          articleId={summary.articleId}
           title={summary.title}
-          summary={summary.text}
-          loading={summary.loading}
+          link={summary.link}
+          liked={summary.liked}
+          onFeedback={(action) => feedback(summary.articleId, action)}
           onClose={() => setSummary(null)}
         />
       ) : null}

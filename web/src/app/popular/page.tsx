@@ -24,9 +24,10 @@ export default function PopularPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<{
+    articleId: number;
     title: string | null;
-    text: string | null;
-    loading: boolean;
+    link: string | null;
+    liked: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -69,17 +70,8 @@ export default function PopularPage() {
     }
   }
 
-  async function summarize(articleId: number, title: string) {
-    setSummary({ title, text: null, loading: true });
-    try {
-      const data = await api<{ articleId: number; summary: string }>(
-        `/api/items/${articleId}/summary`,
-        { method: "POST" },
-      );
-      setSummary({ title, text: data.summary, loading: false });
-    } catch {
-      setSummary({ title, text: null, loading: false });
-    }
+  function summarize(articleId: number, title: string, link: string, liked: boolean) {
+    setSummary({ articleId, title, link, liked });
   }
 
   if (meError) return <p className="text-sm text-red-600">{meError}</p>;
@@ -131,7 +123,7 @@ export default function PopularPage() {
                   <CardActions
                     liked={likedIds.has(item.articleId)}
                     onFeedback={(action) => feedback(item.articleId, action)}
-                    onSummarize={() => summarize(item.articleId, item.title)}
+                    onSummarize={() => summarize(item.articleId, item.title, item.url, likedIds.has(item.articleId))}
                   />
                 </div>
               </div>
@@ -153,9 +145,11 @@ export default function PopularPage() {
 
       {summary ? (
         <SummaryDrawer
+          articleId={summary.articleId}
           title={summary.title}
-          summary={summary.text}
-          loading={summary.loading}
+          link={summary.link}
+          liked={summary.liked}
+          onFeedback={(action) => feedback(summary.articleId, action)}
           onClose={() => setSummary(null)}
         />
       ) : null}

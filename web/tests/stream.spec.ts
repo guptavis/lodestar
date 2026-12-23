@@ -223,8 +223,10 @@ test("summarizes an article in a drawer", async ({ page }) => {
   await page.route("**/api/items?**", (route) => route.fulfill({
     json: { items: [item(1, "First article", 91)], page: 0, size: 20, hasMore: false },
   }));
+  await page.route("**/api/items/*/chat", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/items/*/summary", (route) => route.fulfill({
-    json: { articleId: 1, summary: "The key idea.\n- insight one\n- insight two" },
+    contentType: "application/x-ndjson",
+    body: '{"delta":"The key idea.\\n- insight one\\n- insight two"}\n{"done":true}\n',
   }));
 
   await page.goto("/");

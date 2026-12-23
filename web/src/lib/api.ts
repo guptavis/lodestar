@@ -61,6 +61,12 @@ export type PopularItem = {
   submittedAt: string | null;
 };
 
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+  createdAt?: string;
+};
+
 export type ProblemDetails = {
   type?: string;
   title?: string;
@@ -116,4 +122,56 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     return undefined as T;
   }
   return (await response.json()) as T;
+}
+
+export async function* apiStream(
+  path: string,
+  init: RequestInit = {},
+): AsyncGenerator<string> {
+  const method = init.method ?? "GET";
+  const headers = new Headers(init.headers);
+  if (init.body) headers.set("Content-Type", "application/json");
+  if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+    const token = csrfToken();
+    if (token) headers.set("X-XSRF-TOKEN", token);
+  }
+  const response = await fetch(path, {
+    ...init,
+    method,
+    headers,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    let problem: ProblemDetails | null = null;
+    try {
+      problem = (await response.json()) as ProblemDetails;
+    } catch {
+      problem = null;
+    }
+    throw new ApiError(response.status, problem);
+  }
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx + 1);
+      if (!line) continue;
+      let parsed: { delta?: string; done?: boolean };
+      try {
+        parsed = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (parsed.done) return;
+      if (typeof parsed.delta === "string") yield parsed.delta;
+    }
+  }
 }
