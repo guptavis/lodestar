@@ -70,11 +70,12 @@ export function SummaryDrawer({
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<"summary" | "chat">("summary");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -115,8 +116,10 @@ export function SummaryDrawer({
   }, [articleId]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages, summary]);
+    if (tab !== "chat") return;
+    const el = chatScrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight });
+  }, [tab, messages]);
 
   async function send() {
     const message = input.trim();
@@ -163,6 +166,13 @@ export function SummaryDrawer({
     }
   }
 
+  const tabClass = (active: boolean) =>
+    `-mb-px border-b-2 px-0.5 pb-2.5 pt-2 font-mono text-[11px] uppercase tracking-widest transition-colors ${
+      active
+        ? "border-brand-900 text-zinc-900"
+        : "border-transparent text-zinc-400 hover:text-zinc-700"
+    }`;
+
   return (
     <>
       <div
@@ -174,17 +184,12 @@ export function SummaryDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Summary"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[620px] flex-col bg-white shadow-2xl"
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[760px] flex-col bg-white shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-zinc-200 px-5 py-4">
-          <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-widest text-gold-600">
-              Summary
-            </p>
-            <h2 className="mt-0.5 text-lg font-semibold leading-snug text-zinc-900">
-              {title ?? "Summary"}
-            </h2>
-          </div>
+        <div className="flex items-start justify-between gap-3 px-5 pb-1 pt-4">
+          <h2 className="line-clamp-2 text-base font-semibold leading-snug text-zinc-900">
+            {title ?? "Summary"}
+          </h2>
           <div className="flex shrink-0 items-center gap-1">
             {link ? (
               <a
@@ -265,8 +270,38 @@ export function SummaryDrawer({
           </div>
         </div>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4">
-          <section>
+        <div role="tablist" aria-label="Summary drawer" className="flex gap-6 border-b border-zinc-200 px-5">
+          <button
+            type="button"
+            role="tab"
+            id="summary-tab"
+            aria-selected={tab === "summary"}
+            aria-controls="summary-panel"
+            onClick={() => setTab("summary")}
+            className={tabClass(tab === "summary")}
+          >
+            Summary
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="chat-tab"
+            aria-selected={tab === "chat"}
+            aria-controls="chat-panel"
+            onClick={() => setTab("chat")}
+            className={tabClass(tab === "chat")}
+          >
+            Chat
+          </button>
+        </div>
+
+        {tab === "summary" ? (
+          <div
+            role="tabpanel"
+            id="summary-panel"
+            aria-labelledby="summary-tab"
+            className="flex-1 overflow-y-auto px-5 py-4"
+          >
             {summaryLoading ? (
               <div className="space-y-3">
                 <div className="h-4 w-full animate-pulse rounded bg-zinc-200" />
@@ -303,13 +338,15 @@ export function SummaryDrawer({
                 </div>
               </>
             ) : null}
-          </section>
-
-          <section className="mt-6 border-t border-zinc-200 pt-4">
-            <p className="font-mono text-[11px] uppercase tracking-widest text-gold-600">
-              Discuss
-            </p>
-            <div className="mt-2 space-y-3">
+          </div>
+        ) : (
+          <div
+            role="tabpanel"
+            id="chat-panel"
+            aria-labelledby="chat-tab"
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <div ref={chatScrollRef} className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
               {historyLoaded && messages.length === 0 ? (
                 <p className="text-sm text-zinc-400">Ask a question about this article.</p>
               ) : null}
@@ -333,7 +370,7 @@ export function SummaryDrawer({
               ) : null}
             </div>
             <form
-              className="mt-3 flex gap-2"
+              className="flex gap-2 border-t border-zinc-200 px-5 py-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 void send();
@@ -353,8 +390,8 @@ export function SummaryDrawer({
                 Send
               </button>
             </form>
-          </section>
-        </div>
+          </div>
+        )}
       </aside>
     </>
   );

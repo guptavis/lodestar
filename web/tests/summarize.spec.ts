@@ -60,10 +60,17 @@ test("summarizes and chats in the drawer", async ({ page }) => {
   await page.getByRole("button", { name: "Summarize" }).click();
 
   await expect(page.getByText("The key idea.")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("A prior answer.")).toBeHidden();
+
+  await page.getByRole("tab", { name: "Chat" }).click();
   await expect(page.getByText("A prior answer.")).toBeVisible();
 
   await page.getByPlaceholder("Ask about this article…").fill("What is it about?");
   await page.getByRole("button", { name: "Send" }).click();
 
   await expect(page.getByText("The answer.")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await expect(page.getByText("The key idea.")).toBeVisible();
 });
