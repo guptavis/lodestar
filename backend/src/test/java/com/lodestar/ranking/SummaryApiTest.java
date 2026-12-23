@@ -103,7 +103,7 @@ class SummaryApiTest extends PostgresTestBase {
     }
 
     @Test
-    void includesTheReaderProfileInThePrompt() throws Exception {
+    void doesNotPersonalizeTheSummaryPrompt() throws Exception {
         chat.enqueue("**TL;DR:** The core idea.");
 
         MvcResult result = mvc.perform(post("/api/items/" + articleId + "/summary")
@@ -112,7 +112,10 @@ class SummaryApiTest extends PostgresTestBase {
                 .andReturn();
         mvc.perform(asyncDispatch(result)).andExpect(status().isOk());
 
-        assertThat(chat.prompts().getFirst()).contains("compilers and type systems");
+        String prompt = chat.prompts().getFirst();
+        assertThat(prompt).contains("**TL;DR:**");
+        assertThat(prompt).doesNotContain("compilers and type systems");
+        assertThat(prompt).doesNotContain("Why this matters to you");
     }
 
     @Test

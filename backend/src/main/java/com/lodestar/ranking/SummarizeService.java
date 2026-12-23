@@ -2,14 +2,11 @@ package com.lodestar.ranking;
 
 import com.lodestar.article.Article;
 import com.lodestar.article.ArticleRepository;
-import com.lodestar.auth.User;
-import com.lodestar.auth.UserRepository;
 import com.lodestar.common.ApiException;
 import com.lodestar.popular.HackerNewsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -27,20 +24,14 @@ public class SummarizeService {
     private static final int MAX_TEXT_LENGTH = 100_000;
 
     private final ArticleRepository articles;
-    private final UserRepository users;
-    private final InterestThemeRepository themes;
     private final ContentExtractor content;
     private final ChatClient chat;
 
     public SummarizeService(
             ArticleRepository articles,
-            UserRepository users,
-            InterestThemeRepository themes,
             ContentExtractor content,
             ChatClient chat) {
         this.articles = articles;
-        this.users = users;
-        this.themes = themes;
         this.content = content;
         this.chat = chat;
     }
@@ -54,7 +45,7 @@ public class SummarizeService {
         if (cached != null && !cached.isBlank()) {
             return new SummaryStream(Stream.of(cached), text -> { });
         }
-        String prompt = buildPrompt(article, extractText(article), userContext(userId));
+        String prompt = buildPrompt(article, extractText(article));
         return new SummaryStream(
                 chat.stream(SYSTEM_PROMPT, prompt),
                 text -> articles.updateDetailedSummary(articleId, text));
@@ -67,7 +58,7 @@ public class SummarizeService {
             return cached;
         }
         String summary = chat.complete(SYSTEM_PROMPT,
-                buildPrompt(article, extractText(article), userContext(userId)));
+                buildPrompt(article, extractText(article)));
         if (summary == null || summary.isBlank()) {
             throw new RankingParseException("Model output did not contain a summary");
         }
@@ -95,38 +86,7 @@ public class SummarizeService {
         return text == null ? "" : text;
     }
 
-    private String userContext(UUID userId) {
-        User user = users.findById(userId).orElse(null);
-        if (user == null || user.interestProfile() == null || user.interestProfile().isBlank()) {
-            return "";
-        }
-        InterestThemeRepository.Themes themeData = themes.findThemes(userId).orElse(null);
-        List<String> liked = themeData == null ? List.of() : themeData.liked();
-        List<String> disliked = themeData == null ? List.of() : themeData.disliked();
-        StringBuilder context = new StringBuilder();
-        context.append("Reader interest profile:\n").append(user.interestProfile()).append('\n');
-        context.append("Themes the reader likes:\n");
-        for (String term : liked) {
-            context.append("- ").append(term).append('\n');
-        }
-        context.append("Themes the reader dislikes:\n");
-        for (String term : disliked) {
-            context.append("- ").append(term).append('\n');
-        }
-        return context.toString();
-    }
-
-    private String buildPrompt(Article article, String text, String readerContext) {
-        String personalization = readerContext.isBlank()
-                ? ""
-                : """
-                Include a short "## Why this matters to you" section near the end that ties the
-                article to the reader's interest profile below. If nothing meaningfully connects,
-                omit the section.
-
-                %s
-                """.formatted(readerContext);
-
+    private String buildPrompt(Article article, String text) {
         return """
                 Write a detailed, self-contained summary of the article below, like a careful reader's notes.
 
@@ -135,17 +95,19 @@ public class SummarizeService {
                 the full article. Let the length match the depth and importance of the article: do not pad,
                 but do not artificially shorten it either.
 
+                Structure it naturally (for example, a short overview followed by the key points).
+                Capture the substance, not the sequence — do not write a paragraph-by-paragraph recap.
+
                 Start the summary with a single bold "TL;DR" line: write **TL;DR:** followed by one
                 punchy sentence that captures the article's main point or most important takeaway.
                 Then continue with the detailed summary below it.
 
-                Structure the summary so it is easy to scan:
+                Format the summary in Markdown so it is easy to scan and read:
                 - Use **bold** for key terms, names, numbers, and the main takeaway.
                 - Use *italics* for emphasis or nuance where it helps.
                 - Present the key points as a bulleted list (each bullet starts with "- ").
-                - Add short "## " subheadings to group related points where it makes sense.
-
-                %s
+                - Add short "## " subheadings to group related points where it makes sense,
+                  but keep them light and only when the article has clear sections.
 
                 Return only the Markdown summary. Do not wrap it in JSON. Never include HTML.
 
@@ -155,7 +117,6 @@ public class SummarizeService {
                 Article text:
                 %s
                 """.formatted(
-                personalization,
                 article.title() == null ? "" : article.title(),
                 truncate(text, MAX_TEXT_LENGTH));
     }
