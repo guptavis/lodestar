@@ -1,5 +1,6 @@
 package com.lodestar.ranking;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.lodestar.config.AppProperties;
 import org.junit.jupiter.api.AfterEach;
@@ -8,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.configureFor;
@@ -72,6 +75,22 @@ class DeepSeekChatClientTest {
                 .isInstanceOf(ChatException.class);
     }
 
+    @Test
+    void streamsDeltasFromServerSentEvents() {
+        stubFor(post(urlEqualTo("/chat/completions")).willReturn(aResponse()
+                .withHeader("Content-Type", "text/event-stream")
+                .withBody("data: {\"choices\":[{\"delta\":{\"content\":\"Hello\"}}]}\n\n" +
+                        "data: {\"choices\":[{\"delta\":{\"content\":\" world\"}}]}\n\n" +
+                        "data: [DONE]\n\n")));
+
+        Stream<String> chunks = client().stream("system prompt", "user prompt");
+
+        assertThat(chunks.collect(Collectors.joining())).isEqualTo("Hello world");
+        verify(postRequestedFor(urlEqualTo("/chat/completions"))
+                .withRequestBody(matchingJsonPath("$.stream", equalTo("true")))
+                .withRequestBody(matchingJsonPath("$.messages[1].content", equalTo("user prompt"))));
+    }
+
     private DeepSeekChatClient client() {
         AppProperties properties = new AppProperties(
                 "http://localhost:3000", 3_600_000L, 90, 40, 20, 7, 25, 500,
@@ -83,6 +102,6 @@ class DeepSeekChatClientTest {
                         new AppProperties.Embedding.OpenAi(
                                 "https://api.jina.ai/v1", "test-key", "jina-embeddings-v2-base-en")));
         RestClient http = RestClient.builder().baseUrl(server.baseUrl()).build();
-        return new DeepSeekChatClient(http, properties);
+        return new DeepSeekChatClient(http, new ObjectMapper(), properties);
     }
 }
