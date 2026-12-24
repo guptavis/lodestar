@@ -5,6 +5,7 @@ rome = "2.1.0"
 jsoup = "1.18.3"
 readability4j = "1.0.8"
 wiremock = "3.9.2"
+fsrs = "1.0.0"
 
 [libraries]
 spring-boot-starter-web = { module = "org.springframework.boot:spring-boot-starter-web" }
@@ -20,6 +21,7 @@ postgresql = { module = "org.postgresql:postgresql" }
 rome = { module = "com.rometools:rome", version.ref = "rome" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 readability4j = { module = "net.dankito.readability4j:readability4j", version.ref = "readability4j" }
+fsrs = { module = "io.github.open-spaced-repetition:fsrs", version.ref = "fsrs" }
 spring-security-test = { module = "org.springframework.security:spring-security-test" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }

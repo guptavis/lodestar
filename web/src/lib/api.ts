@@ -175,3 +175,115 @@ export async function* apiStream(
     }
   }
 }
+
+export type ArticleDetail = {
+  articleId: number;
+  title: string | null;
+  link: string | null;
+  source: string | null;
+  publishedAt: string | null;
+};
+
+export type QuizQuestion = {
+  id: number;
+  prompt: string;
+  options: string[];
+};
+
+export type Quiz = {
+  articleId: number;
+  questions: QuizQuestion[];
+};
+
+export type ReviewCard = {
+  questionId: number;
+  prompt: string;
+  options: string[];
+  sourceTitle: string | null;
+  sourceUrl: string | null;
+  articleId: number | null;
+  dueAt: string;
+};
+
+export type ReviewQueue = {
+  dueCount: number;
+  nextDueAt: string | null;
+  cards: ReviewCard[];
+};
+
+export type AnswerResult = {
+  correct: boolean;
+  correctIndex: number;
+  explanation: string;
+  sourceExcerpt: string | null;
+  nextDueAt: string;
+};
+
+export type LearningOverview = {
+  dueCount: number;
+  nextDueAt: string | null;
+};
+
+export type WeeklyTheme = {
+  title: string;
+  summary: string;
+};
+
+export type WeeklySynthesis = {
+  headline: string;
+  overview: string;
+  themes: WeeklyTheme[];
+  connections: string[];
+  nextQuestion: string;
+};
+
+export type WeeklyView = {
+  weekStart: string;
+  state: "empty" | "ready" | "stale";
+  sourceCount: number;
+  articleCount: number;
+  reviewCount: number;
+  generatedAt: string | null;
+  synthesis: WeeklySynthesis | null;
+};
+
+export type TrackItem = {
+  id: number;
+  articleId: number | null;
+  title: string;
+  link: string | null;
+  source: string | null;
+  completedAt: string | null;
+  createdAt: string;
+};
+
+export type TrackDetail = {
+  id: number;
+  title: string;
+  goal: string | null;
+  items: TrackItem[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TrackSummary = {
+  id: number;
+  title: string;
+  goal: string | null;
+  itemCount: number;
+  completedCount: number;
+  nextItem: TrackItem | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TrackSuggestion = {
+  articleId: number;
+  title: string;
+  link: string | null;
+  source: string | null;
+  publishedAt: string;
+  relevance: number;
+  summary: string | null;
+  reason: string;
+};

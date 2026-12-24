@@ -100,6 +100,27 @@ public class ArticleRepository {
                 .findFirst();
     }
 
+    public Optional<ArticleDetail> findDetailById(long id) {
+        return jdbc.sql("""
+                        select a.id as article_id, a.title, a.link,
+                            coalesce(f.title, f.feed_url) as source,
+                            coalesce(a.published_at, a.fetched_at) as published_at
+                        from articles a
+                        join feeds f on f.id = a.feed_id
+                        where a.id = :id
+                        """)
+                .param("id", id)
+                .query((rs, rowNum) -> new ArticleDetail(
+                        rs.getLong("article_id"),
+                        rs.getString("title"),
+                        rs.getString("link"),
+                        rs.getString("source"),
+                        rs.getTimestamp("published_at").toInstant()))
+                .list()
+                .stream()
+                .findFirst();
+    }
+
     public Optional<Long> findIdByLink(String link) {
         return jdbc.sql("select id from articles where link = :link order by id limit 1")
                 .param("link", link)

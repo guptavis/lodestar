@@ -56,7 +56,7 @@ test("summarizes and chats in the drawer", async ({ page }) => {
     });
   });
 
-  await page.goto("/");
+  await page.goto("/stream");
   await page.getByRole("button", { name: "Summarize" }).click();
 
   await expect(page.getByText("The key idea.")).toBeVisible();
@@ -116,7 +116,7 @@ test("renders summary chunks while streaming", async ({ page }) => {
     };
   });
 
-  await page.goto("/");
+  await page.goto("/stream");
   await page.getByRole("button", { name: "Summarize" }).click();
 
   await expect(page.getByText("First chunk.")).toBeVisible();

@@ -3,6 +3,7 @@ package com.lodestar.ranking;
 import com.lodestar.article.Article;
 import com.lodestar.article.ArticleRepository;
 import com.lodestar.common.ApiException;
+import com.lodestar.learning.ReadingActivityRepository;
 import com.lodestar.popular.HackerNewsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,14 +27,17 @@ public class SummarizeService {
     private final ArticleRepository articles;
     private final ContentExtractor content;
     private final ChatClient chat;
+    private final ReadingActivityRepository readings;
 
     public SummarizeService(
             ArticleRepository articles,
             ContentExtractor content,
-            ChatClient chat) {
+            ChatClient chat,
+            ReadingActivityRepository readings) {
         this.articles = articles;
         this.content = content;
         this.chat = chat;
+        this.readings = readings;
     }
 
     public record SummaryStream(Stream<String> chunks, Consumer<String> persist) {
@@ -41,6 +45,7 @@ public class SummarizeService {
 
     public SummaryStream stream(UUID userId, long articleId) {
         Article article = requireAccessible(userId, articleId);
+        readings.recordRead(userId, articleId);
         String cached = article.detailedSummary();
         if (cached != null && !cached.isBlank()) {
             return new SummaryStream(Stream.of(cached), text -> { });
@@ -53,6 +58,7 @@ public class SummarizeService {
 
     public String summarizeString(UUID userId, long articleId) {
         Article article = requireAccessible(userId, articleId);
+        readings.recordRead(userId, articleId);
         String cached = article.detailedSummary();
         if (cached != null && !cached.isBlank()) {
             return cached;

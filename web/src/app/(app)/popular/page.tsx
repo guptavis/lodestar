@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CardActions } from "@/components/CardActions";
+import { StreamTabs } from "@/components/StreamTabs";
 import { SummaryDrawer } from "@/components/SummaryDrawer";
 import { api, ApiError, type PopularItem } from "@/lib/api";
 import { useMe } from "@/lib/useMe";
@@ -79,6 +80,8 @@ export default function PopularPage() {
 
   return (
     <section className="space-y-4">
+      <StreamTabs />
+
       <div>
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-900">Popular</h1>
         <p className="mt-2 text-sm text-zinc-600">

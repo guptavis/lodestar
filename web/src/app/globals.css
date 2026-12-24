@@ -11,7 +11,8 @@ html {
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased;
+  background-color: #f7f5f0;
+  @apply text-zinc-900 antialiased;
 }
 
 ::selection {

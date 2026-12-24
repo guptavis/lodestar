@@ -51,7 +51,7 @@ test("renders ranked cards and loads more on click", async ({ page }) => {
     });
   });
 
-  await page.goto("/");
+  await page.goto("/stream");
   await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
   await expect(page.getByText("91", { exact: true })).toBeVisible();
   await expect(page.getByText("A concise two-sentence summary of the article.").first()).toBeVisible();
@@ -68,7 +68,7 @@ test("filters are encoded in the URL", async ({ page }) => {
     json: { items: [], page: 0, size: 20, hasMore: false },
   }));
 
-  await page.goto("/");
+  await page.goto("/stream");
   await page.getByRole("button", { name: "80+" }).click();
 
   await expect(page).toHaveURL(/minScore=80/);
@@ -91,7 +91,7 @@ test("does not refetch infinitely with a saved date window", async ({ page }) =>
     return route.fulfill({ json: { items: [], page: 0, size: 20, hasMore: false } });
   });
 
-  await page.goto("/");
+  await page.goto("/stream");
   await page.waitForTimeout(1500);
 
   expect(requests).toBeLessThanOrEqual(3);
@@ -142,7 +142,7 @@ test("ignores a stale in-flight response after a filter change", async ({ page }
     });
   });
 
-  await page.goto("/");
+  await page.goto("/stream");
   await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
 
   await page.getByRole("button", { name: "Load more" }).click();
@@ -179,7 +179,7 @@ test("likes, dislikes, and hides items", async ({ page }) => {
     return route.fulfill({ status: 204 });
   });
 
-  await page.goto("/");
+  await page.goto("/stream");
   await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
 
   await page.getByRole("button", { name: "Like" }).first().click();
@@ -210,7 +210,7 @@ test("dedupes items repeated across pages", async ({ page }) => {
     });
   });
 
-  await page.goto("/");
+  await page.goto("/stream");
   await expect(page.getByRole("heading", { name: "First article" })).toBeVisible();
   await page.getByRole("button", { name: "Load more" }).click();
   await expect(page.getByRole("heading", { name: "Second article" })).toBeVisible({ timeout: 5000 });
@@ -229,7 +229,7 @@ test("summarizes an article in a drawer", async ({ page }) => {
     body: '{"delta":"The key idea.\\n- insight one\\n- insight two"}\n{"done":true}\n',
   }));
 
-  await page.goto("/");
+  await page.goto("/stream");
   await page.getByRole("button", { name: "Summarize" }).click();
 
   await expect(page.getByText("Summary", { exact: true })).toBeVisible();

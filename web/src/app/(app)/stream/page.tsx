@@ -7,6 +7,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { ItemCard } from "@/components/ItemCard";
 import { Star } from "@/components/Logo";
 import { SkeletonCard } from "@/components/SkeletonCard";
+import { StreamTabs } from "@/components/StreamTabs";
 import { SummaryDrawer } from "@/components/SummaryDrawer";
 import { api, ApiError, type Feed, type ScoredItem, type StreamPage } from "@/lib/api";
 import { hoursToSince, loadFilterPrefs, saveFilterPrefs, sinceToHours } from "@/lib/filters";
@@ -119,7 +120,7 @@ function Stream() {
     } else {
       next.set(key, value);
     }
-    router.replace(next.size > 0 ? `/?${next.toString()}` : "/");
+    router.replace(next.size > 0 ? `/stream?${next.toString()}` : "/stream");
 
     const nextMinScore = key === "minScore" ? Number(value) : minScore;
     const nextFeedId = key === "feedId" ? (value ? Number(value) : null) : feedId;
@@ -164,6 +165,8 @@ function Stream() {
 
   return (
     <section className="space-y-4">
+      <StreamTabs />
+
       <FilterBar
         minScore={minScore}
         feedId={feedId}

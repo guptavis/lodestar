@@ -31,6 +31,7 @@ dependencies {
     implementation(libs.rome)
     implementation(libs.jsoup)
     implementation(libs.readability4j)
+    implementation(libs.fsrs)
 
     testImplementation(libs.spring.security.test)
     testImplementation(libs.spring.boot.starter.test)
