@@ -164,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <BrandMark />
           <span className="flex flex-col leading-none">
             <span className="text-xl font-semibold tracking-tight text-white">Lodestar</span>
-            <span className="mt-1 text-[11px] text-brand-300">Read. Recall. Learn.</span>
+            <span className="mt-1 text-[11px] text-brand-300">Your guiding light</span>
           </span>
         </Link>
 
