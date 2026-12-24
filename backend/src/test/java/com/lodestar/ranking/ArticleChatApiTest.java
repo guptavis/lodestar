@@ -99,6 +99,14 @@ class ArticleChatApiTest extends PostgresTestBase {
         assertThat(history().get(0).content()).isEqualTo("What is the thesis?");
         assertThat(history().get(1).role()).isEqualTo("assistant");
         assertThat(history().get(1).content()).isEqualTo("Here is the answer.");
+
+        String chatPrompt = chat.prompts().getLast().replaceAll("\\s+", " ");
+        assertThat(chatPrompt).contains("primary context");
+        assertThat(chatPrompt).contains("go beyond the summary");
+        assertThat(chatPrompt).contains("general knowledge");
+        assertThat(chatPrompt).doesNotContain("If the answer is not in the summary, say so");
+        assertThat(chatPrompt).doesNotContain("do not invent facts not present there");
+        assertThat(chatPrompt).doesNotContain("ground all answers in this");
     }
 
     @Test
