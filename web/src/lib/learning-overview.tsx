@@ -19,6 +19,7 @@ type LearningOverviewValue = LearningOverview & {
 const LearningOverviewContext = createContext<LearningOverviewValue>({
   dueCount: 0,
   nextDueAt: null,
+  weakSpotCount: 0,
   refresh: async () => {},
 });
 
@@ -27,12 +28,17 @@ export function LearningOverviewProvider({ children }: { children: ReactNode }) 
   const [overview, setOverview] = useState<LearningOverview>({
     dueCount: 0,
     nextDueAt: null,
+    weakSpotCount: 0,
   });
 
   const refresh = useCallback(async () => {
     try {
       const value = await api<LearningOverview>("/api/learning/overview");
-      setOverview(value);
+      setOverview({
+        dueCount: value.dueCount ?? 0,
+        nextDueAt: value.nextDueAt ?? null,
+        weakSpotCount: value.weakSpotCount ?? 0,
+      });
     } catch {
       // The shell remains usable if the learning overview is unavailable.
     }

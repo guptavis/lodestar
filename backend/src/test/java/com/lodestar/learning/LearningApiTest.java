@@ -72,6 +72,7 @@ class LearningApiTest extends PostgresTestBase {
     @BeforeEach
     void setUp() {
         chat.reset();
+        jdbc.sql("delete from practice_attempts").update();
         jdbc.sql("delete from review_logs").update();
         jdbc.sql("delete from review_cards").update();
         jdbc.sql("delete from article_questions").update();
@@ -183,6 +184,149 @@ class LearningApiTest extends PostgresTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dueCount").value(0))
                 .andExpect(jsonPath("$.nextDueAt").isNotEmpty());
+    }
+
+    @Test
+    void practiceAnswerUpdatesMasteryWithoutChangingScheduleLogsOrTracks() throws Exception {
+        seedQuestions();
+        List<Long> ids = questionIds();
+        answer(ids.get(0), 0);
+        answer(ids.get(1), 0);
+        answer(ids.get(2), 0);
+        Map<String, Object> before = card(ids.get(0));
+
+        long trackId = jdbc.sql("""
+                        insert into learning_tracks (user_id, title)
+                        values (:userId, 'Caching track')
+                        returning id
+                        """)
+                .param("userId", user.id())
+                .query(Long.class)
+                .single();
+        jdbc.sql("""
+                        insert into learning_track_items (track_id, article_id, title)
+                        values (:trackId, :articleId, 'Caching as correctness')
+                        """)
+                .param("trackId", trackId)
+                .param("articleId", articleId)
+                .update();
+
+        mvc.perform(post("/api/learning/questions/" + ids.get(0) + "/answer")
+                        .with(csrf()).with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"selectedIndex\":0,\"practice\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correct").value(true))
+                .andExpect(jsonPath("$.masteryLevel").value("BUILDING"))
+                .andExpect(jsonPath("$.nextDueAt").value(((Timestamp) before.get("due_at")).toInstant().toString()));
+
+        Map<String, Object> after = card(ids.get(0));
+        assertThat(after.get("state")).isEqualTo(before.get("state"));
+        assertThat(after.get("due_at")).isEqualTo(before.get("due_at"));
+        assertThat(after.get("stability")).isEqualTo(before.get("stability"));
+        assertThat(after.get("difficulty")).isEqualTo(before.get("difficulty"));
+        assertThat(after.get("reps")).isEqualTo(before.get("reps"));
+        assertThat(after.get("lapses")).isEqualTo(before.get("lapses"));
+        assertThat(jdbc.sql("select count(*) from review_logs where user_id = :u")
+                .param("u", user.id()).query(Integer.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("select count(*) from practice_attempts where user_id = :u")
+                .param("u", user.id()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select completed_at is null from learning_track_items where track_id = :t")
+                .param("t", trackId).query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
+    void practiceAnswerRequiresAnExistingCard() throws Exception {
+        seedQuestions();
+        long questionId = questionIds().getFirst();
+
+        mvc.perform(post("/api/learning/questions/" + questionId + "/answer")
+                        .with(csrf()).with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"selectedIndex\":0,\"practice\":true}"))
+                .andExpect(status().isNotFound());
+
+        assertThat(jdbc.sql("select count(*) from review_cards where user_id = :u")
+                .param("u", user.id()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from practice_attempts where user_id = :u")
+                .param("u", user.id()).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void ordersDueReviewCardsWithWeakestMasteryFirst() throws Exception {
+        seedQuestions();
+        List<Long> ids = questionIds();
+        answer(ids.get(0), 0);
+        addCorrectLogs(ids.get(0), 5);
+        answer(ids.get(1), 0);
+        jdbc.sql("update review_cards set due_at = now() - interval '2 hours' where user_id = :u and question_id = :q")
+                .param("u", user.id()).param("q", ids.get(0)).update();
+        jdbc.sql("update review_cards set due_at = now() - interval '1 minute' where user_id = :u and question_id = :q")
+                .param("u", user.id()).param("q", ids.get(1)).update();
+
+        mvc.perform(get("/api/review")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards.length()").value(2))
+                .andExpect(jsonPath("$.cards[0].questionId").value(ids.get(1)))
+                .andExpect(jsonPath("$.cards[0].masteryLevel").value("NEEDS_WORK"))
+                .andExpect(jsonPath("$.cards[1].questionId").value(ids.get(0)))
+                .andExpect(jsonPath("$.cards[1].masteryLevel").value("SOLID"));
+    }
+
+    @Test
+    void returnsNonDueWeakCardsForPracticeOrderedByMastery() throws Exception {
+        seedQuestions();
+        List<Long> ids = questionIds();
+        answer(ids.get(0), 0);
+        answer(ids.get(1), 0);
+        answer(ids.get(2), 3);
+        jdbc.sql("update review_cards set due_at = now() - interval '1 minute' where user_id = :u and question_id = :q")
+                .param("u", user.id()).param("q", ids.get(0)).update();
+
+        mvc.perform(get("/api/review/practice?limit=10")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weakSpotCount").value(2))
+                .andExpect(jsonPath("$.cards.length()").value(2))
+                .andExpect(jsonPath("$.cards[0].questionId").value(ids.get(1)))
+                .andExpect(jsonPath("$.cards[0].masteryLevel").value("NEEDS_WORK"))
+                .andExpect(jsonPath("$.cards[1].questionId").value(ids.get(2)))
+                .andExpect(jsonPath("$.cards[1].masteryLevel").value("NEEDS_WORK"));
+
+        mvc.perform(get("/api/review/practice?limit=21")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void recallHealthSummarizesLevelsAndWeakAreas() throws Exception {
+        seedQuestions();
+        List<Long> ids = questionIds();
+        answer(ids.get(0), 1);
+        answer(ids.get(1), 2);
+        addCorrectLogs(ids.get(1), 1);
+        answer(ids.get(2), 3);
+        addCorrectLogs(ids.get(2), 5);
+
+        mvc.perform(get("/api/learning/recall-health")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weakSpotCount").value(1))
+                .andExpect(jsonPath("$.counts.needsWork").value(1))
+                .andExpect(jsonPath("$.counts.building").value(1))
+                .andExpect(jsonPath("$.counts.solid").value(1))
+                .andExpect(jsonPath("$.weakAreas.length()").value(1))
+                .andExpect(jsonPath("$.weakAreas[0].articleId").value(articleId))
+                .andExpect(jsonPath("$.weakAreas[0].title").value("Caching as correctness"))
+                .andExpect(jsonPath("$.weakAreas[0].masteryLevel").value("BUILDING"))
+                .andExpect(jsonPath("$.weakAreas[0].weakCount").value(1))
+                .andExpect(jsonPath("$.weakAreas[0].questionCount").value(3));
+
+        mvc.perform(get("/api/learning/overview")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weakSpotCount").value(1));
     }
 
     @Test
@@ -321,6 +465,24 @@ class LearningApiTest extends PostgresTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"selectedIndex\":" + selectedIndex + "}"))
                 .andExpect(status().isOk());
+    }
+
+    private void addCorrectLogs(long questionId, int count) {
+        Map<String, Object> card = card(questionId);
+        for (int i = 0; i < count; i++) {
+            jdbc.sql("""
+                            insert into review_logs
+                                (card_id, user_id, question_id, rating, selected_index,
+                                 correct, reviewed_at, due_at)
+                            values (:cardId, :userId, :questionId, 3, 0, true, :reviewedAt, :dueAt)
+                            """)
+                    .param("cardId", ((Number) card.get("id")).longValue())
+                    .param("userId", user.id())
+                    .param("questionId", questionId)
+                    .param("reviewedAt", Timestamp.from(Instant.now()))
+                    .param("dueAt", (Timestamp) card.get("due_at"))
+                    .update();
+        }
     }
 
     private Map<String, Object> card(long questionId) {

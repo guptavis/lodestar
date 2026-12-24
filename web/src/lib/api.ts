@@ -195,6 +195,8 @@ export type Quiz = {
   questions: QuizQuestion[];
 };
 
+export type MasteryLevel = "NEW" | "NEEDS_WORK" | "BUILDING" | "SOLID";
+
 export type ReviewCard = {
   questionId: number;
   prompt: string;
@@ -203,11 +205,17 @@ export type ReviewCard = {
   sourceUrl: string | null;
   articleId: number | null;
   dueAt: string;
+  masteryLevel: MasteryLevel;
 };
 
 export type ReviewQueue = {
   dueCount: number;
   nextDueAt: string | null;
+  cards: ReviewCard[];
+};
+
+export type PracticeQueue = {
+  weakSpotCount: number;
   cards: ReviewCard[];
 };
 
@@ -217,11 +225,33 @@ export type AnswerResult = {
   explanation: string;
   sourceExcerpt: string | null;
   nextDueAt: string;
+  masteryLevel: MasteryLevel;
 };
 
 export type LearningOverview = {
   dueCount: number;
   nextDueAt: string | null;
+  weakSpotCount: number;
+};
+
+export type WeakArea = {
+  articleId: number | null;
+  title: string;
+  masteryLevel: MasteryLevel;
+  weakCount: number;
+  questionCount: number;
+};
+
+export type MasteryCounts = {
+  needsWork: number;
+  building: number;
+  solid: number;
+};
+
+export type RecallHealth = {
+  weakSpotCount: number;
+  counts: MasteryCounts;
+  weakAreas: WeakArea[];
 };
 
 export type WeeklyTheme = {

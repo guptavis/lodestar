@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, ApiError, type AnswerResult, type Quiz } from "@/lib/api";
 import { useLearningOverview } from "@/lib/learning-overview";
+import { masteryLabel } from "@/lib/mastery";
 
 type LoadState = "loading" | "none" | "ready" | "error";
 
@@ -257,6 +258,11 @@ export function RecallPanel({ articleId }: { articleId: number }) {
             <blockquote className="mt-3 border-l-2 border-gold-300 pl-3 text-sm italic leading-6 text-zinc-600">
               {answer.sourceExcerpt}
             </blockquote>
+          ) : null}
+          {masteryLabel(answer.masteryLevel) ? (
+            <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+              {`Mastery: ${masteryLabel(answer.masteryLevel)}`}
+            </p>
           ) : null}
           <button
             type="button"

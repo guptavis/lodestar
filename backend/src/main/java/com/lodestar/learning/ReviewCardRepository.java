@@ -163,6 +163,28 @@ public class ReviewCardRepository {
         return values.stream().filter(java.util.Objects::nonNull).findFirst();
     }
 
+    public List<DueReviewCard> findAllForUser(UUID userId) {
+        return jdbc.sql("""
+                        select c.id as card_id, c.question_id, c.due_at,
+                            q.prompt, q.options, q.source_title, q.source_url, q.article_id
+                        from review_cards c
+                        join article_questions q on q.id = c.question_id
+                        where c.user_id = :userId
+                        order by c.due_at asc, c.id asc
+                        """)
+                .param("userId", userId)
+                .query((rs, rowNum) -> new DueReviewCard(
+                        rs.getLong("card_id"),
+                        rs.getLong("question_id"),
+                        rs.getString("prompt"),
+                        readOptions(rs.getString("options")),
+                        rs.getString("source_title"),
+                        rs.getString("source_url"),
+                        rs.getObject("article_id") == null ? null : rs.getLong("article_id"),
+                        rs.getTimestamp("due_at").toInstant()))
+                .list();
+    }
+
     public List<DueReviewCard> findDue(UUID userId, Instant now, int limit) {
         return jdbc.sql("""
                         select c.id as card_id, c.question_id, c.due_at,

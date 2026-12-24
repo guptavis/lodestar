@@ -27,7 +27,8 @@ function formatNextDue(value: string | null): string | null {
 
 export default function TodayPage() {
   const { me, error: meError } = useMe(true);
-  const { dueCount, nextDueAt } = useLearningOverview();
+  const { dueCount, nextDueAt, weakSpotCount } = useLearningOverview();
+  const weakCount = weakSpotCount ?? 0;
   const [items, setItems] = useState<ScoredItem[]>([]);
   const [itemsLoading, setItemsLoading] = useState(true);
   const [itemsError, setItemsError] = useState<string | null>(null);
@@ -171,14 +172,34 @@ export default function TodayPage() {
                 {nextDue
                   ? `The next review is scheduled for ${nextDue}.`
                   : "Check your recall on an article to start building your review queue."}
+                {weakCount > 0
+                  ? ` ${weakCount} weak ${weakCount === 1 ? "spot is" : "spots are"} ready to practice.`
+                  : ""}
               </p>
             </div>
-            <Link
-              href="/stream"
-              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-brand-950 transition-colors hover:bg-brand-50"
-            >
-              Read something new
-            </Link>
+            {weakCount > 0 ? (
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Link
+                  href="/review?mode=practice"
+                  className="inline-flex shrink-0 items-center justify-center rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-brand-950 transition-colors hover:bg-brand-50"
+                >
+                  Practice weak spots
+                </Link>
+                <Link
+                  href="/stream"
+                  className="inline-flex shrink-0 items-center justify-center rounded-xl border border-white/25 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+                >
+                  Read something new
+                </Link>
+              </div>
+            ) : (
+              <Link
+                href="/stream"
+                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-brand-950 transition-colors hover:bg-brand-50"
+              >
+                Read something new
+              </Link>
+            )}
           </div>
         )}
       </div>

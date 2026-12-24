@@ -1,3 +1,4 @@
+import { RecallHealthPanel } from "@/components/RecallHealthPanel";
 import { TracksList } from "@/components/TracksList";
 import { WeeklySynthesisPanel } from "@/components/WeeklySynthesisPanel";
 
@@ -14,6 +15,7 @@ export default function LearnPage() {
         </p>
       </div>
 
+      <RecallHealthPanel />
       <WeeklySynthesisPanel />
       <TracksList />
     </section>

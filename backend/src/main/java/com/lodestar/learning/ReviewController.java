@@ -34,13 +34,28 @@ public class ReviewController {
         return reviews.queue(user.id(), limit);
     }
 
+    @GetMapping("/api/review/practice")
+    public ReviewService.PracticeQueue practiceQueue(
+            @RequestParam(defaultValue = "10") int limit,
+            Authentication authentication) {
+        if (limit < 1 || limit > 20) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 20");
+        }
+        User user = users.currentUser(authentication);
+        return reviews.practiceQueue(user.id(), limit);
+    }
+
     @PostMapping("/api/learning/questions/{questionId}/answer")
     public ReviewService.AnswerResult answer(
             @PathVariable long questionId,
             @RequestBody AnswerRequest request,
             Authentication authentication) {
         User user = users.currentUser(authentication);
-        return reviews.answer(user.id(), questionId, request.selectedIndex());
+        return reviews.answer(
+                user.id(),
+                questionId,
+                request.selectedIndex(),
+                Boolean.TRUE.equals(request.practice()));
     }
 
     @GetMapping("/api/learning/overview")
@@ -49,6 +64,12 @@ public class ReviewController {
         return reviews.overview(user.id());
     }
 
-    public record AnswerRequest(Integer selectedIndex) {
+    @GetMapping("/api/learning/recall-health")
+    public ReviewService.RecallHealth recallHealth(Authentication authentication) {
+        User user = users.currentUser(authentication);
+        return reviews.recallHealth(user.id());
+    }
+
+    public record AnswerRequest(Integer selectedIndex, Boolean practice) {
     }
 }
