@@ -22,20 +22,22 @@ public class ScoreRepository {
     public void upsertAll(
             UUID userId,
             int profileVersion,
+            int rankingVersion,
             String model,
             List<ScoreResult> scores,
             Instant scoredAt) {
         for (ScoreResult score : scores) {
             jdbc.sql("""
                             insert into article_scores (user_id, article_id, relevance,
-                                reason, model, profile_version, scored_at)
+                                reason, model, profile_version, ranking_version, scored_at)
                             values (:userId, :articleId, :relevance, :reason,
-                                :model, :version, :scoredAt)
+                                :model, :version, :rankingVersion, :scoredAt)
                             on conflict (user_id, article_id) do update set
                                 relevance = excluded.relevance,
                                 reason = excluded.reason,
                                 model = excluded.model,
                                 profile_version = excluded.profile_version,
+                                ranking_version = excluded.ranking_version,
                                 scored_at = excluded.scored_at
                             """)
                     .param("userId", userId)
@@ -44,6 +46,7 @@ public class ScoreRepository {
                     .param("reason", score.reason())
                     .param("model", model)
                     .param("version", profileVersion)
+                    .param("rankingVersion", rankingVersion)
                     .param("scoredAt", Timestamp.from(scoredAt))
                     .update();
         }
@@ -85,6 +88,9 @@ public class ScoreRepository {
                       and sc.profile_version <= :version
                       and sc.relevance >= :minScore
                       and (fb.action is null or fb.action not in ('hide', 'dislike'))
+                      and not exists (
+                          select 1 from article_reading ar
+                          where ar.user_id = :userId and ar.article_id = a.id)
                 """);
         if (feedId != null) {
             sql.append(" and a.feed_id = :feedId\n");

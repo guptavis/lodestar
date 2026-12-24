@@ -63,6 +63,7 @@ class ProfileServiceTest {
         service().embedProfile(USER_ID);
 
         verify(users).updateVectors(eq(USER_ID), any(float[].class), any(float[].class));
+        verify(jobs).enqueue(eq("score_user_articles"), anyString());
     }
 
     @Test

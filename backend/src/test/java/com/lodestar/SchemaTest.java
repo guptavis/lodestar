@@ -15,6 +15,33 @@ class SchemaTest extends PostgresTestBase {
     JdbcClient jdbc;
 
     @Test
+    void addsAdaptiveRankingColumns() {
+        List<String> userColumns = jdbc.sql("""
+                        select column_name from information_schema.columns
+                        where table_name = 'users'
+                        """)
+                .query(String.class)
+                .list();
+        List<String> scoreColumns = jdbc.sql("""
+                        select column_name from information_schema.columns
+                        where table_name = 'article_scores'
+                        """)
+                .query(String.class)
+                .list();
+        List<String> trackColumns = jdbc.sql("""
+                        select column_name from information_schema.columns
+                        where table_name = 'learning_tracks'
+                        """)
+                .query(String.class)
+                .list();
+
+        assertThat(userColumns).contains("ranking_version");
+        assertThat(scoreColumns).contains("ranking_version");
+        assertThat(trackColumns).contains(
+                "goal_embedding", "goal_embedding_model", "goal_embedded_at");
+    }
+
+    @Test
     void createsAllTablesAndTheVectorExtension() {
         List<String> tables = jdbc.sql(
                         "select tablename from pg_tables where schemaname = 'public'")

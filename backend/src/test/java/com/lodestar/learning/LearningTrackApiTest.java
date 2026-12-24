@@ -6,8 +6,12 @@ import com.lodestar.auth.User;
 import com.lodestar.auth.UserRepository;
 import com.lodestar.feed.FeedRepository;
 import com.lodestar.feed.SubscriptionRepository;
+import com.lodestar.jobs.Job;
+import com.lodestar.jobs.JobHandlerRegistry;
 import com.lodestar.support.FakeChatClient;
 import com.lodestar.support.FakeChatConfig;
+import com.lodestar.support.FakeEmbeddingClient;
+import com.lodestar.support.FakeEmbeddingConfig;
 import com.lodestar.support.PostgresTestBase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,7 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Import(FakeChatConfig.class)
+@Import({FakeChatConfig.class, FakeEmbeddingConfig.class})
 class LearningTrackApiTest extends PostgresTestBase {
 
     @Autowired
@@ -51,6 +55,12 @@ class LearningTrackApiTest extends PostgresTestBase {
 
     @Autowired
     FakeChatClient chat;
+
+    @Autowired
+    FakeEmbeddingClient embeddings;
+
+    @Autowired
+    JobHandlerRegistry jobHandlers;
 
     @Autowired
     UserRepository userRepository;
@@ -69,6 +79,8 @@ class LearningTrackApiTest extends PostgresTestBase {
     @BeforeEach
     void setUp() {
         chat.reset();
+        embeddings.reset();
+        jdbc.sql("delete from jobs").update();
         jdbc.sql("delete from learning_track_items").update();
         jdbc.sql("delete from learning_tracks").update();
         jdbc.sql("delete from weekly_syntheses").update();
@@ -269,6 +281,130 @@ class LearningTrackApiTest extends PostgresTestBase {
     }
 
     @Test
+    void goalChangesInvalidateRankingAndQueueGoalEmbedding() throws Exception {
+        long trackId = createTrack("Caching deep dive", "Understand cache invalidation");
+        assertThat(rankingVersion()).isEqualTo(2);
+        assertThat(jobTypes()).contains("embed_track_goal", "score_user_articles");
+
+        jdbc.sql("""
+                        update learning_tracks set goal_embedding = cast(:vector as vector),
+                            goal_embedding_model = 'fake', goal_embedded_at = now()
+                        where id = :id
+                        """)
+                .param("vector", com.lodestar.common.VectorUtils.toSql(vector(0)))
+                .param("id", trackId)
+                .update();
+        jdbc.sql("delete from jobs").update();
+
+        mvc.perform(put("/api/tracks/" + trackId)
+                        .with(csrf()).with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Caching deep dive\",\"goal\":\"   \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.goal").value(nullValue()));
+        assertThat(rankingVersion()).isEqualTo(3);
+        assertThat(jobTypes()).contains("score_user_articles");
+        assertThat(jobTypes()).doesNotContain("embed_track_goal");
+        assertThat(goalEmbeddingCount()).isZero();
+
+        jdbc.sql("delete from jobs").update();
+        mvc.perform(put("/api/tracks/" + trackId)
+                        .with(csrf()).with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Caching deep dive\",\"goal\":\"Keep data honest\"}"))
+                .andExpect(status().isOk());
+        assertThat(rankingVersion()).isEqualTo(4);
+        assertThat(jobTypes()).contains("embed_track_goal", "score_user_articles");
+
+        jdbc.sql("delete from jobs").update();
+        mvc.perform(delete("/api/tracks/" + trackId)
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isNoContent());
+        assertThat(rankingVersion()).isEqualTo(5);
+        assertThat(jobTypes()).contains("score_user_articles");
+        assertThat(jobTypes()).doesNotContain("embed_track_goal");
+    }
+
+    @Test
+    void embedsTrackGoalStoresVectorAndInvalidatesRanking() throws Exception {
+        long trackId = createTrack("Caching deep dive", "Understand cache invalidation");
+        jdbc.sql("delete from jobs").update();
+        int before = rankingVersion();
+
+        jobHandlers.get("embed_track_goal").handle(new Job(
+                1L,
+                "embed_track_goal",
+                "{\"trackId\":" + trackId + ",\"userId\":\"" + user.id() + "\"}",
+                "running", 1, java.time.Instant.now(),
+                java.time.Instant.now(), "test", null, java.time.Instant.now()));
+
+        assertThat(embeddings.texts()).hasSize(1);
+        assertThat(embeddings.texts().getFirst())
+                .contains("Caching deep dive")
+                .contains("Understand cache invalidation");
+        assertThat(jdbc.sql("""
+                        select vector_dims(goal_embedding) from learning_tracks where id = :id
+                        """)
+                .param("id", trackId).query(Integer.class).single()).isEqualTo(768);
+        assertThat(jdbc.sql("""
+                        select goal_embedding_model from learning_tracks where id = :id
+                        """)
+                .param("id", trackId).query(String.class).single()).isEqualTo("nomic-embed-text");
+        assertThat(goalEmbeddingCount()).isOne();
+        assertThat(rankingVersion()).isEqualTo(before + 1);
+        assertThat(jobTypes()).contains("score_user_articles");
+    }
+
+    @Test
+    void requeuesGoalEmbeddingWhenAnExistingJobIsRunning() throws Exception {
+        long trackId = createTrack("Caching deep dive", "Understand cache invalidation");
+        jdbc.sql("""
+                        update jobs set status = 'running', locked_by = 'worker',
+                            locked_at = now(), attempts = 1
+                        where type = 'embed_track_goal' and status = 'pending'
+                        """).update();
+
+        mvc.perform(put("/api/tracks/" + trackId)
+                        .with(csrf()).with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Caching deep dive\",\"goal\":\"Keep data honest\"}"))
+                .andExpect(status().isOk());
+
+        Integer pending = jdbc.sql("""
+                        select count(*) from jobs
+                        where type = 'embed_track_goal' and status = 'pending'
+                        """)
+                .query(Integer.class)
+                .single();
+        assertThat(pending).isOne();
+    }
+
+    @Test
+    void suggestsCandidatesBeyondTheTopTwentyRankedArticles() throws Exception {
+        long trackId = createTrack("Big candidate pool", "Go deeper on systems");
+        long target = 0;
+        for (int i = 0; i < 25; i++) {
+            long candidate = article("Pool article " + i, "Pool summary " + i);
+            score(candidate, 90 - i, "Pool summary. Two.");
+            if (i == 20) {
+                target = candidate;
+            }
+        }
+        chat.enqueue("""
+                {"suggestions":[{"articleId":%d,"reason":"Beyond the old top twenty."}]}
+                """.formatted(target));
+
+        mvc.perform(post("/api/tracks/" + trackId + "/suggestions")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].articleId").value(target))
+                .andExpect(jsonPath("$[0].relevance").value(70));
+        assertThat(chat.prompts()).hasSize(1);
+        assertThat(chat.prompts().getFirst()).contains("Pool article 20");
+    }
+
+    @Test
     void autoCompletesTrackItemsAfterAllQuizQuestionsAreAnswered() throws Exception {
         long trackId = createTrack("Caching deep dive", "Keep data honest");
         long itemId = addItem(trackId, articleId);
@@ -382,6 +518,35 @@ class LearningTrackApiTest extends PostgresTestBase {
                 .andExpect(status().isCreated())
                 .andReturn();
         return json(result).path("id").asLong();
+    }
+
+    private int rankingVersion() {
+        return jdbc.sql("select ranking_version from users where id = :id")
+                .param("id", user.id())
+                .query(Integer.class)
+                .single();
+    }
+
+    private List<String> jobTypes() {
+        return jdbc.sql("select type from jobs order by type")
+                .query(String.class)
+                .list();
+    }
+
+    private int goalEmbeddingCount() {
+        return jdbc.sql("""
+                        select count(*) from learning_tracks
+                        where user_id = :userId and goal_embedding is not null
+                        """)
+                .param("userId", user.id())
+                .query(Integer.class)
+                .single();
+    }
+
+    private float[] vector(int oneAt) {
+        float[] vector = new float[768];
+        vector[oneAt] = 1f;
+        return vector;
     }
 
     private long trackIdFor(UUID userId) {

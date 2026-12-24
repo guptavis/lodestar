@@ -43,7 +43,7 @@ class ProfileApiTest extends PostgresTestBase {
         jdbc.sql("delete from jobs").update();
         jdbc.sql("""
                 update users set interest_profile = null, profile_version = 1,
-                    profile_embedding = null, taste_vector = null
+                    ranking_version = 1, profile_embedding = null, taste_vector = null
                 where provider = 'dev'
                 """).update();
     }
@@ -66,6 +66,7 @@ class ProfileApiTest extends PostgresTestBase {
         assertThat(jobCount("recompute_taste")).isEqualTo(1);
         assertThat(jobCount("score_user_articles")).isEqualTo(1);
         assertThat(vectorCount()).isZero();
+        assertThat(rankingVersion()).isEqualTo(2);
     }
 
     @Test
@@ -140,6 +141,13 @@ class ProfileApiTest extends PostgresTestBase {
                 .query(Integer.class)
                 .single();
         return count == null ? 0 : count;
+    }
+
+    private int rankingVersion() {
+        return jdbc.sql("select ranking_version from users where id = :id")
+                .param("id", DEV_USER_ID)
+                .query(Integer.class)
+                .single();
     }
 
     private int vectorCount() {

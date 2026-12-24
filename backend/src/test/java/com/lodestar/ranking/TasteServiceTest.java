@@ -7,6 +7,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,6 +77,41 @@ class TasteServiceTest extends PostgresTestBase {
         float[] taste = readTaste();
         assertThat(taste[0]).isGreaterThan(0.9f);
         assertThat(taste[1]).isLessThan(-0.2f);
+    }
+
+    @Test
+    void weighsRecentFeedbackMoreStronglyThanOldFeedback() {
+        jdbc.sql("""
+                        update users set profile_embedding = cast(:profile as vector),
+                            taste_vector = cast(:profile as vector)
+                        where id = :id
+                        """)
+                .param("profile", VectorUtils.toSql(vector(2)))
+                .param("id", userId)
+                .update();
+        long feedId = jdbc.sql("""
+                        insert into feeds (feed_url, title) values ('https://taste.example/recency', 'Recency')
+                        returning id
+                        """)
+                .query(Long.class).single();
+        long old = article(feedId, "old", vector(0));
+        long recent = article(feedId, "recent", vector(1));
+        jdbc.sql("""
+                        insert into feedback (user_id, article_id, action, updated_at)
+                        values (:userId, :old, 'like', :oldAt), (:userId, :recent, 'like', :recentAt)
+                        """)
+                .param("userId", userId)
+                .param("old", old)
+                .param("recent", recent)
+                .param("oldAt", Timestamp.from(Instant.now().minus(90, ChronoUnit.DAYS)))
+                .param("recentAt", Timestamp.from(Instant.now()))
+                .update();
+
+        tastes.recompute(userId);
+
+        float[] taste = readTaste();
+        assertThat(taste[1]).isGreaterThan(0.35f);
+        assertThat(taste[0]).isLessThan(0.02f);
     }
 
     private long article(long feedId, String guid, float[] embedding) {

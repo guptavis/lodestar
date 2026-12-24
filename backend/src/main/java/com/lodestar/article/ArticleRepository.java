@@ -164,9 +164,18 @@ public class ArticleRepository {
                 .update();
     }
 
+    public record FeedbackEmbedding(float[] embedding, Instant updatedAt) {
+    }
+
     public List<float[]> findEmbeddingsForFeedback(UUID userId, String action) {
+        return findFeedbackEmbeddings(userId, action).stream()
+                .map(FeedbackEmbedding::embedding)
+                .toList();
+    }
+
+    public List<FeedbackEmbedding> findFeedbackEmbeddings(UUID userId, String action) {
         return jdbc.sql("""
-                        select a.embedding::text as value
+                        select a.embedding::text as value, fb.updated_at
                         from feedback fb
                         join articles a on a.id = fb.article_id
                         where fb.user_id = :userId and fb.action = :action
@@ -175,11 +184,12 @@ public class ArticleRepository {
                         """)
                 .param("userId", userId)
                 .param("action", action)
-                .query(String.class)
+                .query((rs, rowNum) -> new FeedbackEmbedding(
+                        VectorUtils.parse(rs.getString("value")),
+                        rs.getTimestamp("updated_at").toInstant()))
                 .list()
                 .stream()
-                .map(VectorUtils::parse)
-                .filter(java.util.Objects::nonNull)
+                .filter(item -> item.embedding() != null)
                 .toList();
     }
 

@@ -1,11 +1,15 @@
 package com.lodestar.learning;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lodestar.article.ArticleDetail;
 import com.lodestar.article.ArticleRepository;
 import com.lodestar.auth.User;
+import com.lodestar.auth.UserRepository;
 import com.lodestar.common.ApiException;
 import com.lodestar.common.InMemoryRateLimiter;
 import com.lodestar.config.AppProperties;
+import com.lodestar.jobs.JobRepository;
 import com.lodestar.popular.HackerNewsService;
 import com.lodestar.ranking.ChatClient;
 import com.lodestar.ranking.ScoreRepository;
@@ -39,7 +43,7 @@ public class LearningTrackService {
             """;
 
     private static final int SUGGESTIONS_PER_HOUR = 20;
-    private static final int STREAM_CANDIDATE_POOL = 20;
+    private static final int STREAM_CANDIDATE_POOL = 100;
     private static final int MAX_SUMMARY_CHARS = 1200;
 
     private final LearningTrackRepository tracks;
@@ -49,6 +53,9 @@ public class LearningTrackService {
     private final TrackSuggestionParser suggestionParser;
     private final InMemoryRateLimiter rateLimiter;
     private final AppProperties properties;
+    private final UserRepository users;
+    private final JobRepository jobs;
+    private final ObjectMapper objectMapper;
 
     public LearningTrackService(
             LearningTrackRepository tracks,
@@ -57,7 +64,10 @@ public class LearningTrackService {
             ChatClient chat,
             TrackSuggestionParser suggestionParser,
             InMemoryRateLimiter rateLimiter,
-            AppProperties properties) {
+            AppProperties properties,
+            UserRepository users,
+            JobRepository jobs,
+            ObjectMapper objectMapper) {
         this.tracks = tracks;
         this.articles = articles;
         this.scores = scores;
@@ -65,6 +75,9 @@ public class LearningTrackService {
         this.suggestionParser = suggestionParser;
         this.rateLimiter = rateLimiter;
         this.properties = properties;
+        this.users = users;
+        this.jobs = jobs;
+        this.objectMapper = objectMapper;
     }
 
     public record TrackItemView(
@@ -121,18 +134,65 @@ public class LearningTrackService {
 
     public TrackDetail create(UUID userId, String title, String goal) {
         LearningTrack track = tracks.insert(userId, title, goal);
+        if (track.goal() != null) {
+            invalidateRanking(userId);
+            enqueueGoalEmbedding(userId, track.id());
+        }
         return detail(track);
     }
 
     public TrackDetail update(UUID userId, long trackId, String title, String goal) {
         requireTrack(userId, trackId);
         tracks.update(userId, trackId, title, goal);
-        return detail(requireTrack(userId, trackId));
+        LearningTrack track = requireTrack(userId, trackId);
+        invalidateRanking(userId);
+        if (track.goal() != null) {
+            enqueueGoalEmbedding(userId, track.id());
+        }
+        return detail(track);
     }
 
     public void delete(UUID userId, long trackId) {
         if (tracks.delete(userId, trackId) == 0) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Track not found");
+        }
+        invalidateRanking(userId);
+    }
+
+    private void invalidateRanking(UUID userId) {
+        users.bumpRankingVersion(userId);
+        enqueueIfAbsent("score_user_articles", scorePayload(userId));
+    }
+
+    private void enqueueGoalEmbedding(UUID userId, long trackId) {
+        String payload = goalPayload(userId, trackId);
+        if (!jobs.existsPending("embed_track_goal", payload)) {
+            jobs.enqueue("embed_track_goal", payload);
+        }
+    }
+
+    private void enqueueIfAbsent(String type, String payload) {
+        if (!jobs.existsActive(type, payload)) {
+            jobs.enqueue(type, payload);
+        }
+    }
+
+    private String scorePayload(UUID userId) {
+        return payload(Map.of("userId", userId.toString()));
+    }
+
+    private String goalPayload(UUID userId, long trackId) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("userId", userId.toString());
+        values.put("trackId", trackId);
+        return payload(values);
+    }
+
+    private String payload(Map<String, ?> values) {
+        try {
+            return objectMapper.writeValueAsString(values);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Could not serialize job payload", ex);
         }
     }
 

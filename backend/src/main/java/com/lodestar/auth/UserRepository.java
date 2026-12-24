@@ -67,7 +67,9 @@ public class UserRepository {
     public Optional<Integer> updateProfile(UUID id, String interestProfile) {
         return jdbc.sql("""
                         update users set interest_profile = :profile,
-                            profile_version = profile_version + 1, updated_at = now()
+                            profile_version = profile_version + 1,
+                            ranking_version = ranking_version + 1,
+                            updated_at = now()
                         where id = :id
                         returning profile_version
                         """)
@@ -80,13 +82,32 @@ public class UserRepository {
     public void updateVectors(UUID id, float[] profileEmbedding, float[] tasteVector) {
         jdbc.sql("""
                         update users set profile_embedding = cast(:profile as vector),
-                            taste_vector = cast(:taste as vector), updated_at = now()
+                            taste_vector = cast(:taste as vector),
+                            ranking_version = ranking_version + 1,
+                            updated_at = now()
                         where id = :id
                         """)
                 .param("profile", com.lodestar.common.VectorUtils.toSql(profileEmbedding))
                 .param("taste", com.lodestar.common.VectorUtils.toSql(tasteVector))
                 .param("id", id)
                 .update();
+    }
+
+    public int bumpRankingVersion(UUID id) {
+        return jdbc.sql("""
+                        update users set ranking_version = ranking_version + 1,
+                            updated_at = now()
+                        where id = :id
+                        """)
+                .param("id", id)
+                .update();
+    }
+
+    public Optional<Integer> findRankingVersion(UUID id) {
+        return jdbc.sql("select ranking_version from users where id = :id")
+                .param("id", id)
+                .query(Integer.class)
+                .optional();
     }
 
     public java.util.Optional<float[]> findProfileEmbedding(UUID id) {

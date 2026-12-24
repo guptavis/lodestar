@@ -1,6 +1,7 @@
 package com.lodestar.learning;
 
 import com.lodestar.article.ArticleDetail;
+import com.lodestar.common.VectorUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -32,6 +33,35 @@ public class LearningTrackRepository {
                 .list();
     }
 
+    public List<LearningTrack> findWithGoals(UUID userId) {
+        return jdbc.sql("""
+                        select * from learning_tracks
+                        where user_id = :userId
+                          and goal is not null
+                          and btrim(goal) <> ''
+                        order by created_at desc, id desc
+                        """)
+                .param("userId", userId)
+                .query((rs, rowNum) -> mapTrack(rs))
+                .list();
+    }
+
+    public List<float[]> findGoalEmbeddings(UUID userId) {
+        return jdbc.sql("""
+                        select goal_embedding::text as value
+                        from learning_tracks
+                        where user_id = :userId and goal_embedding is not null
+                        order by id
+                        """)
+                .param("userId", userId)
+                .query(String.class)
+                .list()
+                .stream()
+                .map(VectorUtils::parse)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
+
     public Optional<LearningTrack> findByIdForUser(UUID userId, long trackId) {
         return jdbc.sql("""
                         select * from learning_tracks
@@ -61,13 +91,39 @@ public class LearningTrackRepository {
     public int update(UUID userId, long trackId, String title, String goal) {
         return jdbc.sql("""
                         update learning_tracks
-                        set title = :title, goal = :goal, updated_at = now()
+                        set title = :title, goal = :goal,
+                            goal_embedding = null, goal_embedding_model = null,
+                            goal_embedded_at = null, updated_at = now()
                         where id = :trackId and user_id = :userId
                         """)
                 .param("userId", userId)
                 .param("trackId", trackId)
                 .param("title", title)
                 .param("goal", goal)
+                .update();
+    }
+
+    public int updateGoalEmbedding(
+            UUID userId,
+            long trackId,
+            String title,
+            String goal,
+            float[] embedding,
+            String model) {
+        return jdbc.sql("""
+                        update learning_tracks
+                        set goal_embedding = cast(:embedding as vector),
+                            goal_embedding_model = :model,
+                            goal_embedded_at = now()
+                        where id = :trackId and user_id = :userId
+                          and title = :title and goal is not distinct from :goal
+                        """)
+                .param("userId", userId)
+                .param("trackId", trackId)
+                .param("title", title)
+                .param("goal", goal)
+                .param("embedding", VectorUtils.toSql(embedding))
+                .param("model", model)
                 .update();
     }
 

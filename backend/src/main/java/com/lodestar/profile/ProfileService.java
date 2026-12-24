@@ -63,6 +63,14 @@ public class ProfileService {
         }
         float[] profileVector = VectorUtils.normalize(vectors.getFirst());
         users.updateVectors(userId, profileVector, profileVector);
+        enqueueScoreIfAbsent(userId);
+    }
+
+    private void enqueueScoreIfAbsent(UUID userId) {
+        String payload = payload(Map.of("userId", userId.toString()));
+        if (!jobs.existsActive("score_user_articles", payload)) {
+            jobs.enqueue("score_user_articles", payload);
+        }
     }
 
     private String payload(Map<String, String> value) {

@@ -43,6 +43,7 @@ class StreamApiTest extends PostgresTestBase {
     void setUp() {
         jdbc.sql("delete from feedback").update();
         jdbc.sql("delete from article_scores").update();
+        jdbc.sql("delete from article_reading").update();
         jdbc.sql("delete from subscriptions").update();
         jdbc.sql("delete from articles").update();
         jdbc.sql("delete from feeds").update();
@@ -101,6 +102,22 @@ class StreamApiTest extends PostgresTestBase {
         mvc.perform(get("/api/items"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[?(@.title == 'Leaky')]").isEmpty());
+    }
+
+    @Test
+    void excludesReadArticles() throws Exception {
+        jdbc.sql("""
+                        insert into article_reading (user_id, article_id)
+                        values (:userId, :articleId)
+                        """)
+                .param("userId", user.id()).param("articleId", top).update();
+
+        mvc.perform(get("/api/items"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].title").value("Old version"))
+                .andExpect(jsonPath("$.items[1].title").value("Second"))
+                .andExpect(jsonPath("$.items[2].title").value("Third"));
     }
 
     @Test

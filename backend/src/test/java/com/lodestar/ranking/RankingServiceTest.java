@@ -136,6 +136,63 @@ class RankingServiceTest extends PostgresTestBase {
     }
 
     @Test
+    void rescoresStaleScoresAfterRankingSignalsChange() {
+        jdbc.sql("""
+                        update articles set ai_summary = 'Existing. Two.' where id = :id
+                        """)
+                .param("id", articleId).update();
+        jdbc.sql("""
+                        insert into article_scores (user_id, article_id, relevance, reason,
+                            model, profile_version, ranking_version)
+                        values (:userId, :articleId, 20, 'Old reason', 'deepseek-flash', 1, 1)
+                        """)
+                .param("userId", userId).param("articleId", articleId).update();
+        jdbc.sql("""
+                        update users set profile_version = 2, ranking_version = 2 where id = :id
+                        """)
+                .param("id", userId).update();
+        chat.enqueue(scoreJson(articleId, 92));
+
+        assertThat(ranking.rankForUser(userId)).isEqualTo(1);
+
+        assertThat(jdbc.sql("""
+                        select relevance from article_scores
+                        where user_id = :userId and article_id = :articleId
+                        """)
+                .param("userId", userId).param("articleId", articleId)
+                .query(Integer.class).single()).isEqualTo(92);
+        assertThat(jdbc.sql("""
+                        select ranking_version from article_scores
+                        where user_id = :userId and article_id = :articleId
+                        """)
+                .param("userId", userId).param("articleId", articleId)
+                .query(Integer.class).single()).isEqualTo(2);
+        assertThat(chat.prompts()).hasSize(1);
+    }
+
+    @Test
+    void includesActiveTrackGoalsInTheRankPrompt() {
+        jdbc.sql("""
+                        insert into learning_tracks (user_id, title, goal)
+                        values (:userId, 'Caching deep dive', 'Understand cache invalidation')
+                        """)
+                .param("userId", userId).update();
+        jdbc.sql("""
+                        update articles set ai_summary = 'Existing. Two.' where id = :id
+                        """)
+                .param("id", articleId).update();
+        chat.enqueue(scoreJson(articleId, 80));
+
+        ranking.rankForUser(userId);
+
+        assertThat(chat.prompts()).hasSize(1);
+        assertThat(chat.prompts().getFirst())
+                .contains("Active learning tracks")
+                .contains("Caching deep dive")
+                .contains("Understand cache invalidation");
+    }
+
+    @Test
     void includesInterestThemesInTheRankPrompt() {
         jdbc.sql("""
                         insert into user_interest_themes (user_id, liked_themes, disliked_themes, feedback_count)

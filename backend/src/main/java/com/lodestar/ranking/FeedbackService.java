@@ -3,6 +3,7 @@ package com.lodestar.ranking;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lodestar.article.ArticleRepository;
+import com.lodestar.auth.UserRepository;
 import com.lodestar.common.ApiException;
 import com.lodestar.common.InMemoryRateLimiter;
 import com.lodestar.jobs.JobRepository;
@@ -29,6 +30,7 @@ public class FeedbackService {
     private final JobRepository jobs;
     private final ObjectMapper objectMapper;
     private final ArticleRepository articles;
+    private final UserRepository users;
 
     public FeedbackService(
             FeedbackRepository feedback,
@@ -36,13 +38,15 @@ public class FeedbackService {
             InMemoryRateLimiter rateLimiter,
             JobRepository jobs,
             ObjectMapper objectMapper,
-            ArticleRepository articles) {
+            ArticleRepository articles,
+            UserRepository users) {
         this.feedback = feedback;
         this.themes = themes;
         this.rateLimiter = rateLimiter;
         this.jobs = jobs;
         this.objectMapper = objectMapper;
         this.articles = articles;
+        this.users = users;
     }
 
     public void apply(UUID userId, long articleId, String action) {
@@ -62,6 +66,7 @@ public class FeedbackService {
                 maybeEnqueueThemeSynthesis(userId);
             }
         }
+        users.bumpRankingVersion(userId);
         enqueueIfAbsent("recompute_taste", userId);
         enqueueIfAbsent("score_user_articles", userId);
     }

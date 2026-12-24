@@ -30,6 +30,8 @@ class CandidateRepositoryTest extends PostgresTestBase {
         jdbc.sql("delete from jobs").update();
         jdbc.sql("delete from feedback").update();
         jdbc.sql("delete from article_scores").update();
+        jdbc.sql("delete from article_reading").update();
+        jdbc.sql("delete from learning_tracks").update();
         jdbc.sql("delete from subscriptions").update();
         jdbc.sql("delete from articles").update();
         jdbc.sql("delete from feeds").update();
@@ -85,6 +87,100 @@ class CandidateRepositoryTest extends PostgresTestBase {
                 candidates.findCandidates(userId, 20, 7);
 
         assertThat(result).extracting(c -> c.article().id()).containsExactly(newer, older);
+    }
+
+    @Test
+    void includesStaleScoresBeforeUnscoredCandidates() {
+        jdbc.sql("update users set ranking_version = 2 where id = :id")
+                .param("id", userId).update();
+        long feedId = feed();
+        long unscored = article(feedId, "unscored", vector(0),
+                Instant.now().minus(1, ChronoUnit.HOURS));
+        long stale = article(feedId, "stale-ranking", vector(1),
+                Instant.now().minus(2, ChronoUnit.HOURS));
+        long current = article(feedId, "current-ranking", vector(0),
+                Instant.now().minus(3, ChronoUnit.HOURS));
+        subscribe(feedId);
+        jdbc.sql("""
+                        insert into article_scores (user_id, article_id, relevance,
+                            profile_version, ranking_version)
+                        values (:userId, :articleId, 70, 1, 1)
+                        """)
+                .param("userId", userId).param("articleId", stale).update();
+        jdbc.sql("""
+                        insert into article_scores (user_id, article_id, relevance,
+                            profile_version, ranking_version)
+                        values (:userId, :articleId, 70, 1, 2)
+                        """)
+                .param("userId", userId).param("articleId", current).update();
+
+        List<CandidateRepository.Candidate> result =
+                candidates.findCandidates(userId, 20, 7);
+
+        assertThat(result).extracting(c -> c.article().id())
+                .containsExactly(stale, unscored);
+    }
+
+    @Test
+    void excludesReadArticlesFromCandidatesAndUserDiscovery() {
+        long feedId = feed();
+        long read = article(feedId, "read", vector(0),
+                Instant.now().minus(1, ChronoUnit.HOURS));
+        subscribe(feedId);
+        jdbc.sql("""
+                        insert into article_reading (user_id, article_id)
+                        values (:userId, :articleId)
+                        """)
+                .param("userId", userId).param("articleId", read).update();
+
+        assertThat(candidates.findCandidates(userId, 20, 7)).isEmpty();
+        assertThat(candidates.usersWithCandidates(7)).doesNotContain(userId);
+    }
+
+    @Test
+    void blendsGoalEmbeddingsIntoOrdering() {
+        long feedId = feed();
+        long tasteAligned = article(feedId, "taste", vector(0),
+                Instant.now().minus(2, ChronoUnit.HOURS));
+        long goalAligned = article(feedId, "goal", vector(1),
+                Instant.now().minus(3, ChronoUnit.HOURS));
+        long unrelated = article(feedId, "unrelated", vector(2),
+                Instant.now().minus(1, ChronoUnit.HOURS));
+        subscribe(feedId);
+        jdbc.sql("""
+                        insert into learning_tracks (user_id, title, goal, goal_embedding)
+                        values (:userId, 'Caching', 'Understand invalidation',
+                            cast(:goal as vector))
+                        """)
+                .param("userId", userId)
+                .param("goal", VectorUtils.toSql(vector(1))).update();
+
+        List<CandidateRepository.Candidate> result =
+                candidates.findCandidates(userId, 20, 7);
+
+        assertThat(result).extracting(c -> c.article().id())
+                .containsExactly(tasteAligned, goalAligned, unrelated);
+    }
+
+    @Test
+    void findsUsersWhoseOnlyScoresBecameStale() {
+        long feedId = feed();
+        long scored = article(feedId, "stale-only", vector(0),
+                Instant.now().minus(1, ChronoUnit.HOURS));
+        subscribe(feedId);
+        jdbc.sql("""
+                        insert into article_scores (user_id, article_id, relevance,
+                            profile_version, ranking_version)
+                        values (:userId, :articleId, 70, 1, 1)
+                        """)
+                .param("userId", userId).param("articleId", scored).update();
+
+        assertThat(candidates.usersWithCandidates(7)).doesNotContain(userId);
+
+        jdbc.sql("update users set ranking_version = 2 where id = :id")
+                .param("id", userId).update();
+
+        assertThat(candidates.usersWithCandidates(7)).contains(userId);
     }
 
     @Test

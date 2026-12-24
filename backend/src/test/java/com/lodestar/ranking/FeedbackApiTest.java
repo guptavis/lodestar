@@ -80,6 +80,7 @@ class FeedbackApiTest extends PostgresTestBase {
         assertThat(feedbackAction()).isEqualTo("like");
         assertThat(jobTypes()).contains("recompute_taste", "score_user_articles");
         assertThat(jobTypes()).doesNotContain("extract_interest_terms", "synthesize_interest_themes");
+        assertThat(rankingVersion()).isEqualTo(2);
     }
 
     @Test
@@ -232,5 +233,12 @@ class FeedbackApiTest extends PostgresTestBase {
 
     private List<String> jobTypes() {
         return jdbc.sql("select type from jobs order by type").query(String.class).list();
+    }
+
+    private int rankingVersion() {
+        return jdbc.sql("select ranking_version from users where id = :id")
+                .param("id", user.id())
+                .query(Integer.class)
+                .single();
     }
 }
