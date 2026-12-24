@@ -9,6 +9,7 @@ spring:
     enabled: true
   session:
     store-type: jdbc
+    timeout: ${SESSION_TIMEOUT:49d}
     jdbc:
       initialize-schema: never
   security:
@@ -35,6 +36,7 @@ server:
         http-only: true
         secure: ${SESSION_COOKIE_SECURE:false}
         same-site: lax
+        max-age: ${SESSION_COOKIE_MAX_AGE:49d}
 management:
   endpoints:
     web:
