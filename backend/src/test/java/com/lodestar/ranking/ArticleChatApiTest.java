@@ -108,6 +108,9 @@ class ArticleChatApiTest extends PostgresTestBase {
         assertThat(chatPrompt).contains("best assessment");
         assertThat(chatPrompt).contains("Never say \"I can't check\"");
         assertThat(chatPrompt).contains("Do not lead with disclaimers");
+        assertThat(chatPrompt).contains("Do not add a note explaining");
+        assertThat(chatPrompt).contains("without narrating what the summary covers");
+        assertThat(chatPrompt).doesNotContain("make clear that it comes from general knowledge");
         assertThat(chatPrompt).doesNotContain("If the answer is not in the summary, say so");
         assertThat(chatPrompt).doesNotContain("do not invent facts not present there");
         assertThat(chatPrompt).doesNotContain("ground all answers in this");
