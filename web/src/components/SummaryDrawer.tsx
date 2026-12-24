@@ -291,7 +291,7 @@ export function SummaryDrawer({
             onClick={() => setTab("chat")}
             className={tabClass(tab === "chat")}
           >
-            Chat
+            Discuss
           </button>
         </div>
 

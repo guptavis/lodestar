@@ -63,7 +63,7 @@ test("summarizes and chats in the drawer", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("A prior answer.")).toBeHidden();
 
-  await page.getByRole("tab", { name: "Chat" }).click();
+  await page.getByRole("tab", { name: "Discuss" }).click();
   await expect(page.getByText("A prior answer.")).toBeVisible();
 
   await page.getByPlaceholder("Ask about this article…").fill("What is it about?");
