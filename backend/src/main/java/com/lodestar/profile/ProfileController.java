@@ -7,7 +7,9 @@ import com.lodestar.ranking.InterestThemeRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,6 +42,13 @@ public class ProfileController {
                 saved,
                 data == null ? List.of() : data.liked(),
                 data == null ? List.of() : data.disliked());
+    }
+
+    @DeleteMapping("/themes")
+    public ResponseEntity<Void> clearLearnedThemes(Authentication authentication) {
+        User user = users.currentUser(authentication);
+        profiles.clearLearnedThemes(user.id());
+        return ResponseEntity.noContent().build();
     }
 
     public record ProfileRequest(

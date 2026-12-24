@@ -7,6 +7,8 @@ import com.lodestar.auth.UserRepository;
 import com.lodestar.common.ApiException;
 import com.lodestar.common.InMemoryRateLimiter;
 import com.lodestar.jobs.JobRepository;
+import com.lodestar.memory.MemoryEventService;
+import com.lodestar.memory.MemorySource;
 import com.lodestar.popular.HackerNewsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,7 @@ public class FeedbackService {
     private final ObjectMapper objectMapper;
     private final ArticleRepository articles;
     private final UserRepository users;
+    private final MemoryEventService memoryEvents;
 
     public FeedbackService(
             FeedbackRepository feedback,
@@ -39,7 +42,8 @@ public class FeedbackService {
             JobRepository jobs,
             ObjectMapper objectMapper,
             ArticleRepository articles,
-            UserRepository users) {
+            UserRepository users,
+            MemoryEventService memoryEvents) {
         this.feedback = feedback;
         this.themes = themes;
         this.rateLimiter = rateLimiter;
@@ -47,6 +51,7 @@ public class FeedbackService {
         this.objectMapper = objectMapper;
         this.articles = articles;
         this.users = users;
+        this.memoryEvents = memoryEvents;
     }
 
     public void apply(UUID userId, long articleId, String action) {
@@ -64,6 +69,7 @@ public class FeedbackService {
             feedback.upsert(userId, articleId, action);
             if ("like".equals(action) || "dislike".equals(action)) {
                 maybeEnqueueThemeSynthesis(userId);
+                memoryEvents.recordEvent(userId, MemorySource.FEEDBACK);
             }
         }
         users.bumpRankingVersion(userId);

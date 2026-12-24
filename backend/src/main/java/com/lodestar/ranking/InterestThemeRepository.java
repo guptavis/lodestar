@@ -50,6 +50,12 @@ public class InterestThemeRepository {
                 .update();
     }
 
+    public int delete(UUID userId) {
+        return jdbc.sql("delete from user_interest_themes where user_id = :userId")
+                .param("userId", userId)
+                .update();
+    }
+
     public int countFeedback(UUID userId) {
         Integer count = jdbc.sql("""
                         select count(*) from feedback

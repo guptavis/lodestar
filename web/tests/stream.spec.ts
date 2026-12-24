@@ -100,6 +100,25 @@ test("does not refetch infinitely with a saved date window", async ({ page }) =>
 test("settings saves the interest profile", async ({ page }) => {
   let saved = "";
   await page.route("**/api/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/learning/overview", (route) =>
+    route.fulfill({ json: { dueCount: 0, nextDueAt: null, weakSpotCount: 0 } }),
+  );
+  await page.route("**/api/memory", (route) =>
+    route.fulfill({
+      json: {
+        settings: {
+          enabled: true,
+          learnFromFeedback: true,
+          learnFromReading: true,
+          learnFromChat: true,
+          learnFromReview: true,
+          weeklyReflection: true,
+        },
+        items: [],
+        lastConsolidatedAt: null,
+      },
+    }),
+  );
   await page.route("**/api/profile", async (route) => {
     saved = JSON.parse(route.request().postData() ?? "{}").interestProfile;
     await route.fulfill({ json: { ...me, interestProfile: saved, profileVersion: 3 } });

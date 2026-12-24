@@ -4,6 +4,8 @@ import com.lodestar.article.Article;
 import com.lodestar.article.ArticleRepository;
 import com.lodestar.common.ApiException;
 import com.lodestar.common.InMemoryRateLimiter;
+import com.lodestar.memory.MemoryEventService;
+import com.lodestar.memory.MemorySource;
 import com.lodestar.popular.HackerNewsService;
 import com.lodestar.ranking.ChatClient;
 import com.lodestar.ranking.SummarizeService;
@@ -39,6 +41,7 @@ public class QuizService {
     private final QuizResponseParser parser;
     private final InMemoryRateLimiter rateLimiter;
     private final ReadingActivityRepository readings;
+    private final MemoryEventService memoryEvents;
 
     public QuizService(
             ArticleRepository articles,
@@ -47,7 +50,8 @@ public class QuizService {
             ChatClient chat,
             QuizResponseParser parser,
             InMemoryRateLimiter rateLimiter,
-            ReadingActivityRepository readings) {
+            ReadingActivityRepository readings,
+            MemoryEventService memoryEvents) {
         this.articles = articles;
         this.questions = questions;
         this.summaries = summaries;
@@ -55,6 +59,7 @@ public class QuizService {
         this.parser = parser;
         this.rateLimiter = rateLimiter;
         this.readings = readings;
+        this.memoryEvents = memoryEvents;
     }
 
     public record QuestionView(long id, String prompt, List<String> options) {
@@ -75,6 +80,7 @@ public class QuizService {
     public QuizView getOrGenerate(UUID userId, long articleId) {
         Article article = requireAccessible(userId, articleId);
         readings.recordRead(userId, articleId);
+        memoryEvents.recordEvent(userId, MemorySource.READING);
         List<LearningQuestion> existing = questions.findByArticleId(articleId);
         if (!existing.isEmpty()) {
             return view(articleId, existing);

@@ -15,6 +15,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -41,6 +42,8 @@ class ProfileApiTest extends PostgresTestBase {
     void reset() {
         embeddings.reset();
         jdbc.sql("delete from jobs").update();
+        jdbc.sql("delete from user_interest_themes where user_id = :u")
+                .param("u", DEV_USER_ID).update();
         jdbc.sql("""
                 update users set interest_profile = null, profile_version = 1,
                     ranking_version = 1, profile_embedding = null, taste_vector = null
@@ -125,6 +128,25 @@ class ProfileApiTest extends PostgresTestBase {
                         .content("{\"interestProfile\":\"distributed systems and Java internals\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.profileVersion").value(3));
+    }
+
+    @Test
+    void clearsLearnedThemesAndQueuesRescoring() throws Exception {
+        jdbc.sql("""
+                        insert into user_interest_themes (user_id, liked_themes, disliked_themes, feedback_count)
+                        values (:u, 'rust', 'crypto', 21)
+                        """)
+                .param("u", DEV_USER_ID).update();
+
+        mvc.perform(delete("/api/profile/themes").with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.sql("""
+                        select count(*) from user_interest_themes where user_id = :u
+                        """)
+                .param("u", DEV_USER_ID).query(Integer.class).single()).isZero();
+        assertThat(rankingVersion()).isEqualTo(2);
+        assertThat(jobCount("score_user_articles")).isEqualTo(1);
     }
 
     private void saveProfile(String interestProfile) throws Exception {

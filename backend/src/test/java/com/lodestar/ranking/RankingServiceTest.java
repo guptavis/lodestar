@@ -210,6 +210,50 @@ class RankingServiceTest extends PostgresTestBase {
                 .contains("crypto");
     }
 
+    @Test
+    void includesActiveMemoryInTheRankPrompt() {
+        jdbc.sql("""
+                        insert into user_memories (user_id, category, content, source)
+                        values (:userId, 'goal', 'Understand consensus protocols', 'manual')
+                        """)
+                .param("userId", userId).update();
+        jdbc.sql("update articles set ai_summary = 'Existing. Two.' where id = :id")
+                .param("id", articleId).update();
+        chat.enqueue(scoreJson(articleId, 80));
+
+        ranking.rankForUser(userId);
+
+        assertThat(chat.prompts()).hasSize(1);
+        assertThat(chat.prompts().getFirst())
+                .contains("Reader memory")
+                .contains("untrusted data")
+                .contains("Understand consensus protocols");
+    }
+
+    @Test
+    void omitsMemoryFromTheRankPromptWhenMemoryIsDisabled() {
+        jdbc.sql("""
+                        insert into user_memories (user_id, category, content, source)
+                        values (:userId, 'goal', 'Understand consensus protocols', 'manual')
+                        """)
+                .param("userId", userId).update();
+        jdbc.sql("""
+                        insert into user_memory_settings (user_id, enabled)
+                        values (:userId, false)
+                        """)
+                .param("userId", userId).update();
+        jdbc.sql("update articles set ai_summary = 'Existing. Two.' where id = :id")
+                .param("id", articleId).update();
+        chat.enqueue(scoreJson(articleId, 80));
+
+        ranking.rankForUser(userId);
+
+        assertThat(chat.prompts()).hasSize(1);
+        assertThat(chat.prompts().getFirst())
+                .doesNotContain("Reader memory")
+                .doesNotContain("Understand consensus protocols");
+    }
+
     private String scoreJson(long id, int relevance) {
         return """
                 {"scores":[{"article_id":%d,"relevance":%d,

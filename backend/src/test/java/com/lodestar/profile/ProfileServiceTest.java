@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lodestar.auth.User;
 import com.lodestar.auth.UserRepository;
 import com.lodestar.jobs.JobRepository;
+import com.lodestar.ranking.InterestThemeRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
@@ -29,9 +30,10 @@ class ProfileServiceTest {
     EmbeddingClient embeddings = mock(EmbeddingClient.class);
     JobRepository jobs = mock(JobRepository.class);
     TransactionTemplate transactions = mock(TransactionTemplate.class);
+    InterestThemeRepository themes = mock(InterestThemeRepository.class);
 
     ProfileService service() {
-        return new ProfileService(users, embeddings, jobs, new ObjectMapper(), transactions);
+        return new ProfileService(users, embeddings, jobs, new ObjectMapper(), transactions, themes);
     }
 
     @Test

@@ -4,6 +4,8 @@ import com.lodestar.article.Article;
 import com.lodestar.article.ArticleRepository;
 import com.lodestar.common.ApiException;
 import com.lodestar.learning.ReadingActivityRepository;
+import com.lodestar.memory.MemoryEventService;
+import com.lodestar.memory.MemorySource;
 import com.lodestar.popular.HackerNewsService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,16 +30,19 @@ public class SummarizeService {
     private final ContentExtractor content;
     private final ChatClient chat;
     private final ReadingActivityRepository readings;
+    private final MemoryEventService memoryEvents;
 
     public SummarizeService(
             ArticleRepository articles,
             ContentExtractor content,
             ChatClient chat,
-            ReadingActivityRepository readings) {
+            ReadingActivityRepository readings,
+            MemoryEventService memoryEvents) {
         this.articles = articles;
         this.content = content;
         this.chat = chat;
         this.readings = readings;
+        this.memoryEvents = memoryEvents;
     }
 
     public record SummaryStream(Stream<String> chunks, Consumer<String> persist) {
@@ -45,7 +50,7 @@ public class SummarizeService {
 
     public SummaryStream stream(UUID userId, long articleId) {
         Article article = requireAccessible(userId, articleId);
-        readings.recordRead(userId, articleId);
+        recordRead(userId, articleId);
         String cached = article.detailedSummary();
         if (cached != null && !cached.isBlank()) {
             return new SummaryStream(Stream.of(cached), text -> { });
@@ -58,7 +63,7 @@ public class SummarizeService {
 
     public String summarizeString(UUID userId, long articleId) {
         Article article = requireAccessible(userId, articleId);
-        readings.recordRead(userId, articleId);
+        recordRead(userId, articleId);
         String cached = article.detailedSummary();
         if (cached != null && !cached.isBlank()) {
             return cached;
@@ -70,6 +75,11 @@ public class SummarizeService {
         }
         articles.updateDetailedSummary(articleId, summary);
         return summary;
+    }
+
+    private void recordRead(UUID userId, long articleId) {
+        readings.recordRead(userId, articleId);
+        memoryEvents.recordEvent(userId, MemorySource.READING);
     }
 
     private Article requireAccessible(UUID userId, long articleId) {

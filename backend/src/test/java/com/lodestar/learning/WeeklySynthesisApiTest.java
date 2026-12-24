@@ -70,6 +70,7 @@ class WeeklySynthesisApiTest extends PostgresTestBase {
     @BeforeEach
     void setUp() {
         chat.reset();
+        jdbc.sql("delete from jobs").update();
         jdbc.sql("delete from weekly_syntheses").update();
         jdbc.sql("delete from review_logs").update();
         jdbc.sql("delete from review_cards").update();
@@ -244,6 +245,68 @@ class WeeklySynthesisApiTest extends PostgresTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("empty"))
                 .andExpect(jsonPath("$.sourceCount").value(0));
+    }
+
+    @Test
+    void includesMemoryInTheWeeklyPromptAndSchedulesReflection() throws Exception {
+        jdbc.sql("""
+                        insert into user_memories (user_id, category, content, source)
+                        values (:u, 'goal', 'Understand cache invalidation', 'manual')
+                        """)
+                .param("u", user.id()).update();
+        markRead(articleId);
+        chat.enqueue(SYNTHESIS_JSON);
+
+        mvc.perform(post("/api/learning/weekly")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("ready"));
+
+        assertThat(chat.prompts()).hasSize(1);
+        assertThat(chat.prompts().getFirst())
+                .contains("Reader memory")
+                .contains("untrusted data")
+                .contains("Understand cache invalidation");
+        assertThat(jdbc.sql("""
+                        select count(*) from jobs
+                        where type = 'consolidate_memory'
+                          and payload->>'userId' = :u
+                        """)
+                .param("u", user.id().toString())
+                .query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void omitsMemoryFromWeeklyWhenReflectionIsDisabled() throws Exception {
+        jdbc.sql("""
+                        insert into user_memories (user_id, category, content, source)
+                        values (:u, 'goal', 'Understand cache invalidation', 'manual')
+                        """)
+                .param("u", user.id()).update();
+        jdbc.sql("""
+                        insert into user_memory_settings (user_id, weekly_reflection)
+                        values (:u, false)
+                        """)
+                .param("u", user.id()).update();
+        markRead(articleId);
+        chat.enqueue(SYNTHESIS_JSON);
+
+        mvc.perform(post("/api/learning/weekly")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("ready"));
+
+        assertThat(chat.prompts()).hasSize(1);
+        assertThat(chat.prompts().getFirst())
+                .doesNotContain("Reader memory")
+                .doesNotContain("Understand cache invalidation");
+        assertThat(jdbc.sql("""
+                        select count(*) from jobs
+                        where type = 'consolidate_memory'
+                          and payload->>'userId' = :u
+                        """)
+                .param("u", user.id().toString())
+                .query(Integer.class).single()).isZero();
     }
 
     private LocalDate currentWeekStart() {

@@ -2,6 +2,8 @@ package com.lodestar.learning;
 
 import com.lodestar.article.ArticleRepository;
 import com.lodestar.common.ApiException;
+import com.lodestar.memory.MemoryEventService;
+import com.lodestar.memory.MemorySource;
 import com.lodestar.popular.HackerNewsService;
 import io.github.openspacedrepetition.State;
 import org.springframework.http.HttpStatus;
@@ -30,6 +32,7 @@ public class ReviewService {
     private final MasteryService mastery;
     private final RecallAttemptRepository attempts;
     private final Clock clock;
+    private final MemoryEventService memoryEvents;
 
     public ReviewService(
             ArticleRepository articles,
@@ -40,7 +43,8 @@ public class ReviewService {
             FsrsService fsrs,
             MasteryService mastery,
             RecallAttemptRepository attempts,
-            Clock clock) {
+            Clock clock,
+            MemoryEventService memoryEvents) {
         this.articles = articles;
         this.questions = questions;
         this.cards = cards;
@@ -50,6 +54,7 @@ public class ReviewService {
         this.mastery = mastery;
         this.attempts = attempts;
         this.clock = clock;
+        this.memoryEvents = memoryEvents;
     }
 
     public record Overview(int dueCount, Instant nextDueAt, int weakSpotCount) {
@@ -210,6 +215,7 @@ public class ReviewService {
         boolean correct = selectedIndex == question.correctIndex();
         if (practice) {
             attempts.insertPractice(existing.id(), userId, questionId, selectedIndex, correct, now);
+            memoryEvents.recordEvent(userId, MemorySource.REVIEW);
             MasteryService.Mastery updated = mastery.masteryAt(
                     attempts.attemptsForQuestion(userId, questionId), now);
             return new AnswerResult(
@@ -267,6 +273,7 @@ public class ReviewService {
         if (question.articleId() != null) {
             tracks.markCompletedForArticle(userId, question.articleId());
         }
+        memoryEvents.recordEvent(userId, MemorySource.REVIEW);
         MasteryService.Mastery updated = mastery.masteryAt(
                 attempts.attemptsForQuestion(userId, questionId), now);
         return new AnswerResult(

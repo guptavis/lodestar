@@ -45,6 +45,9 @@ class AccountApiTest extends PostgresTestBase {
 
     @BeforeEach
     void setUp() {
+        jdbc.sql("delete from user_memories").update();
+        jdbc.sql("delete from user_memory_settings").update();
+        jdbc.sql("delete from user_memory_state").update();
         jdbc.sql("delete from feedback").update();
         jdbc.sql("delete from article_scores").update();
         jdbc.sql("delete from subscriptions").update();
@@ -70,6 +73,15 @@ class AccountApiTest extends PostgresTestBase {
                 .param("u", user.id()).param("a", articleId).update();
         jdbc.sql("insert into feedback (user_id, article_id, action) values (:u, :a, 'like')")
                 .param("u", user.id()).param("a", articleId).update();
+        jdbc.sql("""
+                        insert into user_memories (user_id, category, content, source)
+                        values (:u, 'preference', 'Prefers concise explanations', 'manual')
+                        """)
+                .param("u", user.id()).update();
+        jdbc.sql("insert into user_memory_settings (user_id) values (:u)")
+                .param("u", user.id()).update();
+        jdbc.sql("insert into user_memory_state (user_id, dirty) values (:u, true)")
+                .param("u", user.id()).update();
     }
 
     @Test
@@ -83,6 +95,12 @@ class AccountApiTest extends PostgresTestBase {
         assertThat(jdbc.sql("select count(*) from article_scores where user_id = :u")
                 .param("u", user.id()).query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("select count(*) from feedback where user_id = :u")
+                .param("u", user.id()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from user_memories where user_id = :u")
+                .param("u", user.id()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from user_memory_settings where user_id = :u")
+                .param("u", user.id()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from user_memory_state where user_id = :u")
                 .param("u", user.id()).query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("select count(*) from articles where id = :a")
                 .param("a", articleId).query(Integer.class).single()).isEqualTo(1);

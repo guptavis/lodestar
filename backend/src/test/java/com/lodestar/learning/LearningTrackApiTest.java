@@ -81,6 +81,9 @@ class LearningTrackApiTest extends PostgresTestBase {
         chat.reset();
         embeddings.reset();
         jdbc.sql("delete from jobs").update();
+        jdbc.sql("delete from user_memories").update();
+        jdbc.sql("delete from user_memory_settings").update();
+        jdbc.sql("delete from user_memory_state").update();
         jdbc.sql("delete from learning_track_items").update();
         jdbc.sql("delete from learning_tracks").update();
         jdbc.sql("delete from weekly_syntheses").update();
@@ -428,6 +431,31 @@ class LearningTrackApiTest extends PostgresTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].completedCount").value(1))
                 .andExpect(jsonPath("$[0].nextItem").value(nullValue()));
+    }
+
+    @Test
+    void includesMemoryInTrackSuggestionPrompt() throws Exception {
+        long ranked = score(articleId, 90, "Caching summary. Two.");
+        long trackId = createTrack("Caching deep dive", "Keep data honest");
+        jdbc.sql("""
+                        insert into user_memories (user_id, category, content, source)
+                        values (:u, 'constraint', 'Avoid beginner-level overviews', 'manual')
+                        """)
+                .param("u", user.id()).update();
+        chat.enqueue("""
+                {"suggestions":[{"articleId":%d,"reason":"Explains cache correctness."}]}
+                """.formatted(ranked));
+
+        mvc.perform(post("/api/tracks/" + trackId + "/suggestions")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].articleId").value(ranked));
+
+        assertThat(chat.prompts()).hasSize(1);
+        assertThat(chat.prompts().getFirst())
+                .contains("Reader memory")
+                .contains("Avoid beginner-level overviews")
+                .contains("untrusted data");
     }
 
     @Test

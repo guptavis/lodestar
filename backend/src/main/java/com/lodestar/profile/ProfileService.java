@@ -7,6 +7,7 @@ import com.lodestar.auth.UserRepository;
 import com.lodestar.common.ApiException;
 import com.lodestar.common.VectorUtils;
 import com.lodestar.jobs.JobRepository;
+import com.lodestar.ranking.InterestThemeRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,18 +24,21 @@ public class ProfileService {
     private final JobRepository jobs;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactions;
+    private final InterestThemeRepository themes;
 
     public ProfileService(
             UserRepository users,
             EmbeddingClient embeddings,
             JobRepository jobs,
             ObjectMapper objectMapper,
-            TransactionTemplate transactions) {
+            TransactionTemplate transactions,
+            InterestThemeRepository themes) {
         this.users = users;
         this.embeddings = embeddings;
         this.jobs = jobs;
         this.objectMapper = objectMapper;
         this.transactions = transactions;
+        this.themes = themes;
     }
 
     public User save(UUID userId, String interestProfile) {
@@ -49,6 +53,12 @@ public class ProfileService {
             jobs.enqueue("score_user_articles", payload(Map.of("userId", userId.toString())));
             return users.findById(userId).orElseThrow();
         });
+    }
+
+    public void clearLearnedThemes(UUID userId) {
+        themes.delete(userId);
+        users.bumpRankingVersion(userId);
+        jobs.enqueue("score_user_articles", payload(Map.of("userId", userId.toString())));
     }
 
     public void embedProfile(UUID userId) {

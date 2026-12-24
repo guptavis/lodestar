@@ -128,6 +128,26 @@ class LearningApiTest extends PostgresTestBase {
     }
 
     @Test
+    void schedulesMemoryConsolidationFromQuizReadingAndRecallAnswers() throws Exception {
+        chat.enqueue(QUIZ_JSON);
+        mvc.perform(post("/api/items/" + articleId + "/quiz")
+                        .with(csrf()).with(authentication(tokenFor(user))))
+                .andExpect(status().isOk());
+        assertThat(memoryJobCount()).isEqualTo(1);
+
+        jdbc.sql("delete from jobs where type = 'consolidate_memory'").update();
+        jdbc.sql("""
+                        insert into user_memory_settings (user_id, learn_from_reading)
+                        values (:u, false)
+                        on conflict (user_id) do update set learn_from_reading = false
+                        """)
+                .param("u", user.id()).update();
+        long questionId = questionIds().getFirst();
+        answer(questionId, 0);
+        assertThat(memoryJobCount()).isEqualTo(1);
+    }
+
+    @Test
     void returnsExistingCachedQuizWithoutCallingTheModel() throws Exception {
         seedQuestions();
         mvc.perform(get("/api/items/" + articleId + "/quiz")
@@ -490,6 +510,18 @@ class LearningApiTest extends PostgresTestBase {
                 .param("u", user.id()).param("q", questionId)
                 .query()
                 .singleRow();
+    }
+
+    private int memoryJobCount() {
+        Integer count = jdbc.sql("""
+                        select count(*) from jobs
+                        where type = 'consolidate_memory'
+                          and payload->>'userId' = :u
+                        """)
+                .param("u", user.id().toString())
+                .query(Integer.class)
+                .single();
+        return count == null ? 0 : count;
     }
 
     private Authentication tokenFor(User value) {

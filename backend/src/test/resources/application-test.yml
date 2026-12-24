@@ -5,6 +5,7 @@ app:
   poll-initial-delay-ms: 86400000
   score-dispatch-initial-delay-ms: 86400000
   retention-cron: "-"
+  memory-nightly-cron: "-"
   fetch:
     allow-private-addresses: true
   jobs:

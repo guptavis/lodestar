@@ -61,6 +61,7 @@ class ArticleChatApiTest extends PostgresTestBase {
     @BeforeEach
     void setUp() {
         chat.reset();
+        jdbc.sql("delete from jobs").update();
         jdbc.sql("delete from article_chat_messages").update();
         jdbc.sql("delete from articles").update();
         jdbc.sql("delete from subscriptions").update();
@@ -114,6 +115,38 @@ class ArticleChatApiTest extends PostgresTestBase {
         assertThat(chatPrompt).doesNotContain("If the answer is not in the summary, say so");
         assertThat(chatPrompt).doesNotContain("do not invent facts not present there");
         assertThat(chatPrompt).doesNotContain("ground all answers in this");
+    }
+
+    @Test
+    void includesMemoryInChatAndSchedulesMemoryConsolidation() throws Exception {
+        jdbc.sql("""
+                        insert into user_memories (user_id, category, content, source)
+                        values (:u, 'preference', 'Prefers concrete examples', 'manual')
+                        """)
+                .param("u", user.id()).update();
+        chat.enqueue("**TL;DR:** cached summary.");
+        chat.enqueueChunks("Here is an example.");
+
+        MvcResult result = mvc.perform(post("/api/items/" + articleId + "/chat")
+                        .with(csrf()).with(authentication(tokenFor(user)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Give me an example\"}"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mvc.perform(asyncDispatch(result))
+                .andExpect(status().isOk());
+
+        assertThat(chat.prompts().getLast())
+                .contains("Reader memory")
+                .contains("Prefers concrete examples")
+                .contains("untrusted data");
+        assertThat(jdbc.sql("""
+                        select count(*) from jobs
+                        where type = 'consolidate_memory'
+                          and payload->>'userId' = :u
+                        """)
+                .param("u", user.id().toString())
+                .query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -98,6 +99,19 @@ class JobRepositoryTest extends PostgresTestBase {
 
         jobs.claim("active-worker").orElseThrow();
         assertThat(jobs.existsActive("active-test", "{\"a\":1}")).isTrue();
+    }
+
+    @Test
+    void schedulesDelayedJobsAndReschedulesPendingOnes() {
+        Job delayed = jobs.enqueueAt(
+                "delayed-test", "{\"id\":1}", Instant.now().plusSeconds(3600));
+        assertThat(delayed.runAt()).isAfter(Instant.now().plusSeconds(3500));
+        assertThat(jobs.claim("worker")).isEmpty();
+
+        assertThat(jobs.reschedulePending(
+                "delayed-test", "{\"id\":1}", Instant.now().minusSeconds(1))).isEqualTo(1);
+        Job claimed = jobs.claim("worker").orElseThrow();
+        assertThat(claimed.id()).isEqualTo(delayed.id());
     }
 
     @Test

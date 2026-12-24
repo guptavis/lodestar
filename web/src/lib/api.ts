@@ -219,6 +219,41 @@ export type PracticeQueue = {
   cards: ReviewCard[];
 };
 
+export type MemoryCategory = "preference" | "goal" | "constraint" | "learning";
+
+export type MemorySource =
+  | "manual"
+  | "feedback"
+  | "reading"
+  | "chat"
+  | "review"
+  | "synthesis";
+
+export type MemorySettings = {
+  enabled: boolean;
+  learnFromFeedback: boolean;
+  learnFromReading: boolean;
+  learnFromChat: boolean;
+  learnFromReview: boolean;
+  weeklyReflection: boolean;
+};
+
+export type MemoryItem = {
+  id: number;
+  category: MemoryCategory;
+  content: string;
+  source: MemorySource;
+  createdAt: string;
+  updatedAt: string;
+  lastReinforcedAt: string | null;
+};
+
+export type MemoryView = {
+  settings: MemorySettings;
+  items: MemoryItem[];
+  lastConsolidatedAt: string | null;
+};
+
 export type AnswerResult = {
   correct: boolean;
   correctIndex: number;

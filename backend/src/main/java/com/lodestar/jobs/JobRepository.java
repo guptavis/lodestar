@@ -32,16 +32,33 @@ public class JobRepository {
     }
 
     public Job enqueue(String type, String payloadJson) {
+        return enqueueAt(type, payloadJson, Instant.now());
+    }
+
+    public Job enqueueAt(String type, String payloadJson, Instant runAt) {
         long id = jdbc.sql("""
-                        insert into jobs (type, payload)
-                        values (:type, cast(:payload as jsonb))
+                        insert into jobs (type, payload, run_at)
+                        values (:type, cast(:payload as jsonb), :runAt)
                         returning id
                         """)
                 .param("type", type)
                 .param("payload", payloadJson)
+                .param("runAt", Timestamp.from(runAt))
                 .query(Long.class)
                 .single();
         return findById(id).orElseThrow();
+    }
+
+    public int reschedulePending(String type, String payloadJson, Instant runAt) {
+        return jdbc.sql("""
+                        update jobs set run_at = :runAt
+                        where status = 'pending' and type = :type
+                            and payload = cast(:payload as jsonb)
+                        """)
+                .param("type", type)
+                .param("payload", payloadJson)
+                .param("runAt", Timestamp.from(runAt))
+                .update();
     }
 
     @Transactional
